@@ -1,0 +1,42 @@
+# ---------- 构建产物 ----------
+target/
+build/
+out/
+*.class
+*.jar
+*.war
+!**/maven-wrapper.jar
+
+# ---------- IDE ----------
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+
+# ---------- 本地配置（含数据库密码，不进仓库） ----------
+yb-server/src/main/resources/application.yml
+yb-server/src/main/resources/application-local.yml
+yb-server/src/main/resources/application-prod.yml
+
+# ---------- 用户上传的图片 ----------
+/uploads/
+yb-server/uploads/
+/img/
+
+# ---------- 文档、截图与压缩包 ----------
+/docs/
+*.docx
+*.pdf
+*.zip
+*.7z
+
+# ---------- 日志与系统文件 ----------
+*.log
+logs/
+.DS_Store
+Thumbs.db
+desktop.ini
