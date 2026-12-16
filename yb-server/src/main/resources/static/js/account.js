@@ -20,11 +20,11 @@
       + (compact ? '' : '账号 ') + '<b>▾</b></span>'
       + '<span class="acct-menu" role="menu">'
       +   '<span class="acct-who">' + esc(user.username || "") + ' · ' + esc(user.roleName || "") + '</span>'
-      +   '<a href="/my.html">我的订单</a>'
-      +   '<a href="/avatar.html">角色档案</a>'
-      +   '<a href="/custom.html">定制需求</a>'
+      +   '<a href="/my.jsp">我的订单</a>'
+      +   '<a href="/avatar.jsp">角色档案</a>'
+      +   '<a href="/custom.jsp">定制需求</a>'
       +   ((user.role === 2 || user.role === 3)
-          ? '<a href="/admin.html">订单管理</a><a href="/goods.html">商品维护</a>' : '')
+          ? '<a href="/admin.jsp">订单管理</a><a href="/goods.jsp">商品维护</a>' : '')
       +   '<i></i>'
       +   '<a href="#" data-yb="switch">切换账号</a>'
       +   '<a href="#" data-yb="logout" class="danger">退出登录</a>'
@@ -109,7 +109,7 @@
         location.href = "/";
       }else{
         clear();
-        location.href = "/login.html";
+        location.href = "/login.jsp";
       }
     });
     document.addEventListener("click", function(e){

@@ -6,6 +6,7 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.Objects;
 
@@ -38,6 +39,15 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(MissingServletRequestParameterException.class)
     public R<Void> handleMissingParam(MissingServletRequestParameterException e) {
         return R.fail(400, "缺少必要参数：" + e.getParameterName());
+    }
+
+    /**
+     * 路径参数类型对不上，比如 /api/order/abc 里的 abc 应该是数字。
+     * 这类是调用方路径写错，不该报"系统开小差"。
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public R<Void> handleTypeMismatch(MethodArgumentTypeMismatchException e) {
+        return R.fail(400, "路径参数格式不对：" + e.getName() + " 应该是数字");
     }
 
     @ExceptionHandler(Exception.class)

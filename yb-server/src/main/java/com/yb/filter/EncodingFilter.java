@@ -37,7 +37,12 @@ public class EncodingFilter implements Filter {
                 resp.setContentType("application/json;charset=UTF-8");
             }
             // 页面请求建会话，OnlineSessionListener 靠它统计在线人数
-            if (uri != null && (uri.endsWith(".html") || uri.equals("/"))) {
+            // 页面已统一为 JSP，同时兼容 .html（避免以后加静态页时统计漏掉）；
+            // uri 带 contextPath，根路径要按 contextPath 长度判断
+            String ctx = req.getContextPath();
+            boolean isPage = uri != null
+                    && (uri.endsWith(".jsp") || uri.endsWith(".html") || uri.equals(ctx + "/") || uri.equals("/"));
+            if (isPage) {
                 req.getSession(true);
             }
         }

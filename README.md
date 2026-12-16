@@ -14,11 +14,12 @@ D:\yb\
 ├── yb-server\                       SpringBoot 后端 + 前台页面
 │   ├── pom.xml                     依赖与版本锁
 │   └── src\main\
-│       ├── java\com\yb\             controller / service / mapper / entity / dto / vo / common / config
-│       └── resources\
-│           ├── application.yml      本地配置（含数据库密码，不进仓库）
-│           ├── application.yml.example  配置模板，新环境照此复制
-│           └── static\              11 个前台页面与 css、js、img
+│       ├── java\com\yb\             controller（含 5 个 Servlet）/ service / dao / entity / util / filter / listener / dto / vo / common / config
+│       ├── resources\
+│       │   ├── application.yml      本地配置（含数据库密码，不进仓库）
+│       │   ├── application.yml.example  配置模板，新环境照此复制
+│       │   └── static\              css、js、img 静态资源
+│       └── webapp\                  14 个 JSP 页面 + WEB-INF\web.xml
 ├── uploads\                         商品图片上传目录（不进仓库）
 └── docs\                            需求、计划书、数据库文档与截图（不进仓库）
 ```
@@ -71,7 +72,7 @@ IDEA 里的配置顺序：
 3. `Run/Debug Configurations` 里那个 Tomcat 10.1.19 配置，到「部署」页 `+ → Artifact` 选 `yb-server:war exploded`，**Application context 填 `/`**；
 4. 「服务器」页 HTTP 端口 8080，`On 'Update' action` 选 `Update classes and resources`。
 
-Application context 必须填 `/` 的原因：war 默认上下文路径是项目名（`/yb-server`），而前端 11 个页面里 58 处接口地址都是 `/api/...` 绝对路径，一旦多出 `/yb-server` 前缀就全部 404。填 `/` 后打开 `http://localhost:8080/index.html`，表现和内嵌运行完全一致。
+Application context 必须填 `/` 的原因：war 默认上下文路径是项目名（`/yb-server`），而前端 11 个页面里 58 处接口地址都是 `/api/...` 绝对路径，一旦多出 `/yb-server` 前缀就全部 404。填 `/` 后打开 `http://localhost:8080/index.jsp`，表现和内嵌运行完全一致。
 
 `AuthInterceptor` 已经按 `contextPath` 剥离后再比对放行清单，所以即使上下文不是 `/`，健康检查、登录、注册也不会被误拦。
 
@@ -118,13 +119,13 @@ mvn package -DskipTests
 
 **角色权限**：`role` 为 1 顾客、2 化妆师、3 店主。服装、妆面、分类的增删改和上下架只有 2 / 3 能调，顾客调会返回「这个操作只有店员能做」。订单的审核类接口同样只开放给店员。
 
-页面：`/` 顾客首页，`/booking.html` 预约下单，`/clothes-list.html` 全部服装与全部套餐，`/custom.html` 定制需求单，`/wish.html` 心愿墙，`/about.html` 店铺介绍与常见问题，`/avatar.html` 角色档案，`/login.html` 登录注册，`/my.html` 我的订单，`/admin.html` 订单管理后台，`/goods.html` 商品维护（服装与妆面），`/dev.html` 接口调试导航。全站共用 `/css/brand.css` 管字体层级、图片淡入、骨架屏、空态、焦点样式这些细节。
+页面：`/` 顾客首页，`/booking.jsp` 预约下单，`/clothes-list.jsp` 全部服装与全部套餐，`/custom.jsp` 定制需求单，`/wish.jsp` 心愿墙，`/about.jsp` 店铺介绍与常见问题，`/avatar.jsp` 角色档案，`/login.jsp` 登录注册，`/my.jsp` 我的订单，`/admin.jsp` 订单管理后台，`/goods.jsp` 商品维护（服装与妆面），`/dev.jsp` 接口调试导航。全站共用 `/css/brand.css` 管字体层级、图片淡入、骨架屏、空态、焦点样式这些细节。
 
 **图片上传**：`POST /api/upload`，表单字段 `file`，收 jpg / png / webp，单张不超过 5MB，需登录。文件落在 `yb.upload.dir`（默认 `D:/yb/uploads`）下按月分目录，返回 `{"url":"/upload/202612/xxx.jpg"}`，页面直接把这个地址当图片 src 用。定制单的参考图和心愿墙的配图都走这里。商品维护页新增/编辑商品时，封面图和详情图也是点框选图上传，不用再手填路径；以前填的 `/img/xxx.jpg` 仍然能正常显示。
 
 **账号菜单**：`/js/account.js`，10 个页面统一引入。登录后顶栏用户名旁边会多一个 ▾，点开是「我的订单 / 角色档案 / 定制需求 /（店员）订单管理、商品维护 / 切换账号 / 退出登录」。退出登录清掉 `yb_token` 和 `yb_user` 后回首页，切换账号清掉后回登录页。地址带 `#acct` 时菜单默认展开，方便截图演示。
 
-**顾客端主流程**：首页挑服装或妆面 → 点卡片带参数进 `/booking.html?clothesId=1`（或 `?makeupId=1`）→ 选日期时段、勾服装、选妆面、选角色档案、写备注 → 提交 → 跳到「我的订单」等待审核。下单页实时显示金额，计算公式是 **妆面价 + 所选服装的租用价之和**；没标价的服装不计入（按 0 算，到店再谈）。
+**顾客端主流程**：首页挑服装或妆面 → 点卡片带参数进 `/booking.jsp?clothesId=1`（或 `?makeupId=1`）→ 选日期时段、勾服装、选妆面、选角色档案、写备注 → 提交 → 跳到「我的订单」等待审核。下单页实时显示金额，计算公式是 **妆面价 + 所选服装的租用价之和**；没标价的服装不计入（按 0 算，到店再谈）。
 
 预约订单：
 
@@ -241,15 +242,15 @@ mvn package -DskipTests
 
 ## 六、下一步
 
-1. ~~下单页面（选档期、选服装、选妆面的前端表单）~~ 已完成 `/booking.html`
-2. ~~订单审核后台~~ 已完成 `/admin.html`（店员进，按状态筛选、确认、驳回、完成）
-3. ~~角色档案管理页~~ 已完成 `/avatar.html`（新建、修改、删除，围度与测量方式）
-4. ~~服装与妆面的后台维护页~~ 已完成 `/goods.html`（上下架、改价、改状态、分类管理）
-5. ~~档期可视化管理~~ 已完成 `/booking.html` 内置（选日期即调 `/api/order/slots`，被占时段挂单数，被占的服装与妆面自动置灰并标「这个时段已约」）
-6. ~~全部服装与全部套餐的独立列表页~~ 已完成 `/clothes-list.html`（`?kind=makeup` 切妆面，分类筛选、清洗维修置灰、按名称或风格搜索、`?id=3` 直开详情、`?q=港风` 带搜索词进入、详情页可翻图集）
-7. ~~定制单与留言~~ 已完成 `/custom.html`（顾客提交需求、双向留言、取消；店员受理、给方案报价、标记完成）
-8. ~~心愿反馈~~ 已完成 `/wish.html`（免登录可看墙，登录可写，店员可回应，本人未回应前可撤回，支持配图）
-9. ~~页脚三个占位链接~~ 已完成 `/about.html`（店铺介绍、常见问题、联系我们）
+1. ~~下单页面（选档期、选服装、选妆面的前端表单）~~ 已完成 `/booking.jsp`
+2. ~~订单审核后台~~ 已完成 `/admin.jsp`（店员进，按状态筛选、确认、驳回、完成）
+3. ~~角色档案管理页~~ 已完成 `/avatar.jsp`（新建、修改、删除，围度与测量方式）
+4. ~~服装与妆面的后台维护页~~ 已完成 `/goods.jsp`（上下架、改价、改状态、分类管理）
+5. ~~档期可视化管理~~ 已完成 `/booking.jsp` 内置（选日期即调 `/api/order/slots`，被占时段挂单数，被占的服装与妆面自动置灰并标「这个时段已约」）
+6. ~~全部服装与全部套餐的独立列表页~~ 已完成 `/clothes-list.jsp`（`?kind=makeup` 切妆面，分类筛选、清洗维修置灰、按名称或风格搜索、`?id=3` 直开详情、`?q=港风` 带搜索词进入、详情页可翻图集）
+7. ~~定制单与留言~~ 已完成 `/custom.jsp`（顾客提交需求、双向留言、取消；店员受理、给方案报价、标记完成）
+8. ~~心愿反馈~~ 已完成 `/wish.jsp`（免登录可看墙，登录可写，店员可回应，本人未回应前可撤回，支持配图）
+9. ~~页脚三个占位链接~~ 已完成 `/about.jsp`（店铺介绍、常见问题、联系我们）
 10. ~~定制单与心愿的图片上传~~ 已完成 `POST /api/upload`
 11. 小程序阶段接微信登录（openid 字段已预留）
 
