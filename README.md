@@ -280,5 +280,55 @@ EncodingFilter（编码 + 建会话）
 
 新增功能时按这个顺序加，不要跨层写代码，后面改起来才不疼。
 
-运行中的服务可以直接看到分层是否生效：`GET /api/health` 返回的 `onlineSessions` 就是 `OnlineSessionListener` 维护的值，打开任意一个 `.html` 页面它会 +1。
+运行中的服务可以直接看到分层是否生效：`GET /api/health` 返回的 `onlineSessions` 就是 `OnlineSessionListener` 维护的值，打开任意一个页面它会 +1。
+
+## 八、JSP + Servlet 的写法
+
+视图层用 JSP，控制器用 Servlet，这是清单要求的另一条主线，和前面的 Spring MVC 接口并存：
+
+```
+yb-server/src/main/webapp/          ← JSP 页面都在这里（war 打包时打进去）
+├── index.jsp   首页（欢迎页）
+├── login.jsp   登录 / 注册（表单提交给 Servlet）
+├── clothes.jsp  服装列表（服务端渲染）
+├── makeup.jsp   妆面列表（服务端渲染）
+├── admin.jsp   后台、goods.jsp 商品、booking.jsp 下单、my.jsp 我的订单……
+└── WEB-INF/web.xml
+```
+
+Servlet 控制器都在 `com.yb.controller` 包下，用 `@WebServlet` 注册：
+
+| Servlet | 路径 | 干什么 |
+|---|---|---|
+| `LoginServlet` | `GET/POST /login` | GET 打开登录页；POST 校验账号密码，成功把登录信息写进 session 再跳首页，失败回登录页并带上错误原因 |
+| `RegisterServlet` | `POST /register` | 注册，成功直接登录 |
+| `LogoutServlet` | `GET /logout` | 清 session |
+| `ClothesServlet` | `GET /clothes` | 查上架服装和分类，forward 到 `clothes.jsp` |
+| `MakeupServlet` | `GET /makeup` | 查上架妆面，forward 到 `makeup.jsp` |
+
+一次请求的完整链路（以服装列表为例）：
+
+```
+浏览器 GET /clothes
+  → ClothesServlet.doGet()                  控制器
+  → ClothesService.listOnline()             业务层
+  → ClothesMapper（MyBatis-Plus）           数据层
+  → MySQL 查 clothes 表
+  → request.setAttribute("clothesList", …)  数据放进 request 域
+  → forward 到 clothes.jsp                  转发
+  → <c:forEach> + EL 在服务端拼 HTML        视图渲染
+  → 浏览器收到的已经是带数据的 HTML
+```
+
+`clothes.jsp` 里没有一条 AJAX，右键查看网页源代码就能看到服装名和价格，这是 JSP 和纯静态页最直观的区别。
+
+几个实现上的注意点：
+
+1. Servlet 不用注入 Spring 的 Bean，`HttpServlet` 里通过 `WebApplicationContextUtils.getWebApplicationContext(servletContext)` 拿到容器再 `getBean`，所以 Service、Mapper 一行都不用重写。
+2. JSTL 用的是 3.0 版，taglib 地址是 `jakarta.tags.core`，不是老教程里的 `http://java.sun.com/jsp/jstl/core`。
+3. 大部分 JSP 页面头部加了 `isELIgnored="true"`，因为页面里 JS 用了 `${…}` 模板字符串，不关掉 EL 会被当成表达式去解析而报错。`login.jsp`、`clothes.jsp`、`makeup.jsp` 这几页要输出数据，保持 EL 开启。
+4. JSP 只有在 外部 Tomcat 部署（war）时才生效，直接跑 `main` 方法用内嵌 Tomcat 是打不开 `.jsp` 的，会 404。
+5. `web.xml` 里不要写 `<absolute-ordering>`，否则 Tomcat 不再扫描 `SpringBootServletInitializer` 的初始化器，Spring 容器起不来。
+
+
 

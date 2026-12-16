@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<web-app xmlns="https://jakarta.ee/xml/ns/jakartaee"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="https://jakarta.ee/xml/ns/jakartaee
+                             https://jakarta.ee/xml/ns/jakartaee/web-app_6_0.xsd"
+         version="6.0">
+
+    <display-name>彼雅妆造 · 角色向妆造预约平台</display-name>
+
+    <!--
+      说明：
+      1. Servlet 用 @WebServlet 注解注册（见 com.yb.controller.LoginServlet / ClothesServlet），
+         这里不重复声明，避免同一个路径注册两次。
+      2. 不要在这里写 <absolute-ordering>，否则 Tomcat 不再扫描
+         SpringBootServletInitializer 的 ServletContainerInitializer，Spring 容器起不来。
+    -->
+
+    <welcome-file-list>
+        <welcome-file>index.jsp</welcome-file>
+        <welcome-file>index.html</welcome-file>
+    </welcome-file-list>
+
+    <session-config>
+        <session-timeout>30</session-timeout>
+    </session-config>
+
+</web-app>
