@@ -25,7 +25,13 @@ public class AuthInterceptor implements HandlerInterceptor {
         if ("OPTIONS".equalsIgnoreCase(request.getMethod())) {
             return true;
         }
+        // 部署到外部 Tomcat 时会有 context path（如 /yb-server），先剥掉再比对，
+        // 这样内嵌（context 为空）和 war 部署（context 为项目名）的判定规则一致
         String path = request.getRequestURI();
+        String ctx = request.getContextPath();
+        if (ctx != null && !ctx.isEmpty() && path.startsWith(ctx)) {
+            path = path.substring(ctx.length());
+        }
         String method = request.getMethod();
         if (isOpen(path, method)) {
             return true;

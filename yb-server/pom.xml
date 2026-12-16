@@ -14,6 +14,8 @@
     <groupId>com.yb</groupId>
     <artifactId>yb-server</artifactId>
     <version>1.0.0</version>
+    <!-- war 包：既能放进外部 Tomcat 10.1 的 webapps，也能用内嵌 Tomcat 直接跑 main -->
+    <packaging>war</packaging>
     <name>yb-server</name>
     <description>彼雅妆造 后端服务</description>
 
@@ -30,9 +32,21 @@
     </properties>
 
     <dependencies>
+        <!-- 排除内嵌 Tomcat，改为 provided：部署到外部 Tomcat 10.1 由容器提供 -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
+            <exclusions>
+                <exclusion>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-starter-tomcat</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-tomcat</artifactId>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
