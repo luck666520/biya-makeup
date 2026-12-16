@@ -1,26 +1,28 @@
 package com.yb.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yb.common.BizException;
 import com.yb.common.UserContext;
+import com.yb.dao.AvatarDao;
 import com.yb.entity.Avatar;
-import com.yb.dao.AvatarMapper;
 import com.yb.service.AvatarService;
-import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.util.List;
 
-@Service
-public class AvatarServiceImpl extends ServiceImpl<AvatarMapper, Avatar> implements AvatarService {
+/**
+ * 角色档案业务
+ */
+public class AvatarServiceImpl implements AvatarService {
+
+    private final AvatarDao dao = new AvatarDao();
 
     @Override
     public List<Avatar> listByUser(Long userId) {
-        return lambdaQuery()
-                .eq(Avatar::getUserId, userId)
-                .orderByDesc(Avatar::getCreateTime)
-                .list();
+        return dao.listByUser(userId);
+    }
+
+    @Override
+    public Avatar getById(Long id) {
+        return id == null ? null : dao.findById(id);
     }
 
     @Override
@@ -41,8 +43,8 @@ public class AvatarServiceImpl extends ServiceImpl<AvatarMapper, Avatar> impleme
         // 归属人一律以登录态为准，前端传什么都不认
         avatar.setUserId(UserContext.requireUserId());
         validate(avatar, true);
-        save(avatar);
-        return getById(avatar.getId());
+        dao.insert(avatar);
+        return dao.findById(avatar.getId());
     }
 
     @Override
@@ -54,18 +56,17 @@ public class AvatarServiceImpl extends ServiceImpl<AvatarMapper, Avatar> impleme
         // 归属不允许被改掉
         avatar.setUserId(old.getUserId());
         validate(avatar, false);
-        updateById(avatar);
+        dao.update(avatar);
     }
 
     @Override
     public void removeSafely(Long id) {
         Avatar old = getOwned(id);
-        int orderCount = baseMapper.countUnfinishedOrders(old.getId());
-        int customCount = baseMapper.countUnfinishedCustoms(old.getId());
-        if (orderCount + customCount > 0) {
+        long busy = dao.countUnfinishedOrders(old.getId()) + dao.countUnfinishedCustoms(old.getId());
+        if (busy > 0) {
             throw new BizException("该角色还有未完成的订单，请先解绑或等订单结束再删除");
         }
-        removeById(id);
+        dao.logicDelete(id);
     }
 
     /**
@@ -75,7 +76,7 @@ public class AvatarServiceImpl extends ServiceImpl<AvatarMapper, Avatar> impleme
         if (avatar.getUserId() == null) {
             throw new BizException("缺少所属用户");
         }
-        if (!StringUtils.hasText(avatar.getAvatarName())) {
+        if (avatar.getAvatarName() == null || avatar.getAvatarName().isBlank()) {
             throw new BizException("角色名称不能为空");
         }
         if (avatar.getMeasureType() == null) {
@@ -83,10 +84,8 @@ public class AvatarServiceImpl extends ServiceImpl<AvatarMapper, Avatar> impleme
         }
 
         // 同一用户下角色名不能重复
-        Long sameName = count(Wrappers.<Avatar>lambdaQuery()
-                .eq(Avatar::getUserId, avatar.getUserId())
-                .eq(Avatar::getAvatarName, avatar.getAvatarName())
-                .ne(!isCreate && avatar.getId() != null, Avatar::getId, avatar.getId()));
+        long sameName = dao.countSameName(avatar.getUserId(), avatar.getAvatarName(),
+                isCreate ? null : avatar.getId());
         if (sameName > 0) {
             throw new BizException("你已经有一个叫这个名字的角色了，换个名字吧");
         }

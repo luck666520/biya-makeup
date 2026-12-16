@@ -1,21 +1,12 @@
 package com.yb.entity;
 
-import com.baomidou.mybatisplus.annotation.IdType;
-import com.baomidou.mybatisplus.annotation.TableId;
-import com.baomidou.mybatisplus.annotation.TableLogic;
-import com.baomidou.mybatisplus.annotation.TableName;
-import lombok.Data;
-
 import java.time.LocalDateTime;
 
 /**
  * 定制单的沟通留言
  */
-@Data
-@TableName("custom_message")
 public class CustomMessage {
 
-    @TableId(type = IdType.AUTO)
     private Long id;
 
     /** 所属定制单 */
@@ -34,8 +25,79 @@ public class CustomMessage {
     /** 店员是否已读 */
     private Integer isRead;
 
-    @TableLogic
     private Integer isDeleted;
 
     private LocalDateTime createTime;
+
+    public Long getId() {
+        return id;
+    }
+
+    public void setId(Long id) {
+        this.id = id;
+    }
+
+    public Long getCustomOrderId() {
+        return customOrderId;
+    }
+
+    public void setCustomOrderId(Long customOrderId) {
+        this.customOrderId = customOrderId;
+    }
+
+    public Long getSenderId() {
+        return senderId;
+    }
+
+    public void setSenderId(Long senderId) {
+        this.senderId = senderId;
+    }
+
+    public Integer getSenderType() {
+        return senderType;
+    }
+
+    public void setSenderType(Integer senderType) {
+        this.senderType = senderType;
+    }
+
+    public String getContent() {
+        return content;
+    }
+
+    public void setContent(String content) {
+        this.content = content;
+    }
+
+    public String getImgUrl() {
+        return imgUrl;
+    }
+
+    public void setImgUrl(String imgUrl) {
+        this.imgUrl = imgUrl;
+    }
+
+    public Integer getIsRead() {
+        return isRead;
+    }
+
+    public void setIsRead(Integer isRead) {
+        this.isRead = isRead;
+    }
+
+    public Integer getIsDeleted() {
+        return isDeleted;
+    }
+
+    public void setIsDeleted(Integer isDeleted) {
+        this.isDeleted = isDeleted;
+    }
+
+    public LocalDateTime getCreateTime() {
+        return createTime;
+    }
+
+    public void setCreateTime(LocalDateTime createTime) {
+        this.createTime = createTime;
+    }
 }

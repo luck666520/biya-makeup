@@ -1,43 +1,41 @@
 package com.yb.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yb.common.BizException;
+import com.yb.dao.ClothesCategoryDao;
+import com.yb.dao.ClothesDao;
 import com.yb.entity.Clothes;
 import com.yb.entity.ClothesCategory;
-import com.yb.dao.ClothesCategoryMapper;
-import com.yb.dao.ClothesMapper;
 import com.yb.service.ClothesService;
-import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-@Service
-public class ClothesServiceImpl extends ServiceImpl<ClothesMapper, Clothes> implements ClothesService {
+/**
+ * 服装业务（原来靠 Spring 注入，现在自己 new Dao）
+ */
+public class ClothesServiceImpl implements ClothesService {
 
-    private final ClothesCategoryMapper categoryMapper;
-
-    public ClothesServiceImpl(ClothesCategoryMapper categoryMapper) {
-        this.categoryMapper = categoryMapper;
-    }
+    private final ClothesDao dao = new ClothesDao();
+    private final ClothesCategoryDao categoryDao = new ClothesCategoryDao();
 
     @Override
     public List<Clothes> listForAdmin(Long categoryId) {
-        return lambdaQuery()
-                .eq(categoryId != null, Clothes::getCategoryId, categoryId)
-                .orderByDesc(Clothes::getCreateTime)
-                .list();
+        return dao.list(categoryId);
     }
 
     @Override
     public List<Clothes> listOnline(Long categoryId) {
-        return lambdaQuery()
-                .eq(Clothes::getIsOnline, 1)
-                .eq(categoryId != null, Clothes::getCategoryId, categoryId)
-                .orderByDesc(Clothes::getCreateTime)
-                .list();
+        return dao.listOnline(categoryId);
+    }
+
+    @Override
+    public Clothes getById(Long id) {
+        return id == null ? null : dao.findById(id);
+    }
+
+    @Override
+    public List<Clothes> listByIds(List<Long> ids) {
+        return dao.listByIds(ids);
     }
 
     @Override
@@ -45,8 +43,8 @@ public class ClothesServiceImpl extends ServiceImpl<ClothesMapper, Clothes> impl
         // 新建一律先下架，上架统一走 changeOnline，那里会校验封面
         clothes.setIsOnline(0);
         validate(clothes, true);
-        save(clothes);
-        return getById(clothes.getId());
+        dao.insert(clothes);
+        return dao.findById(clothes.getId());
     }
 
     @Override
@@ -54,13 +52,21 @@ public class ClothesServiceImpl extends ServiceImpl<ClothesMapper, Clothes> impl
         if (clothes.getId() == null) {
             throw new BizException("缺少服装 id");
         }
-        if (getById(clothes.getId()) == null) {
+        Clothes old = getById(clothes.getId());
+        if (old == null) {
             throw new BizException("服装不存在");
+        }
+        // 前端只传要改的字段时，名称和分类沿用原来的，避免误报「名称不能为空」
+        if (clothes.getClothesName() == null || clothes.getClothesName().isBlank()) {
+            clothes.setClothesName(old.getClothesName());
+        }
+        if (clothes.getCategoryId() == null) {
+            clothes.setCategoryId(old.getCategoryId());
         }
         // 上下架不在这里改，避免绕过封面校验
         clothes.setIsOnline(null);
         validate(clothes, false);
-        updateById(clothes);
+        dao.update(clothes);
     }
 
     @Override
@@ -68,10 +74,10 @@ public class ClothesServiceImpl extends ServiceImpl<ClothesMapper, Clothes> impl
         if (getById(id) == null) {
             throw new BizException("服装不存在");
         }
-        if (baseMapper.countUnfinishedOrders(id) > 0) {
+        if (dao.countUnfinishedOrders(id) > 0) {
             throw new BizException("这件衣服还有未完成的订单，先下架吧，别直接删");
         }
-        removeById(id);
+        dao.logicDelete(id);
     }
 
     @Override
@@ -83,14 +89,16 @@ public class ClothesServiceImpl extends ServiceImpl<ClothesMapper, Clothes> impl
         if (isOnline == null || (isOnline != 0 && isOnline != 1)) {
             throw new BizException("上下架状态只能是 0 或 1");
         }
-        if (isOnline == 1 && !StringUtils.hasText(clothes.getCoverImg())) {
+        if (isOnline == 1 && !hasText(clothes.getCoverImg())) {
             throw new BizException("还没有封面图，传一张再上架");
         }
         if (isOnline == 1 && (clothes.getPrice() == null || clothes.getPrice().compareTo(BigDecimal.ZERO) <= 0)) {
             throw new BizException("还没填租用价，定价之后再上架");
         }
-        clothes.setIsOnline(isOnline);
-        updateById(clothes);
+        Clothes patch = new Clothes();
+        patch.setId(id);
+        patch.setIsOnline(isOnline);
+        dao.update(patch);
     }
 
     @Override
@@ -102,16 +110,18 @@ public class ClothesServiceImpl extends ServiceImpl<ClothesMapper, Clothes> impl
         if (status == null || status < 0 || status > 2) {
             throw new BizException("状态只能是 0 空闲、1 清洗中、2 维修中");
         }
-        // 已经被未来订单订走的衣服，不能直接标记成清洗或维修
-        if (status != 0 && baseMapper.countUnfinishedOrders(id) > 0) {
+        // 已经被订单订走的衣服，不能直接标记成清洗或维修
+        if (status != 0 && dao.countUnfinishedOrders(id) > 0) {
             throw new BizException("这件衣服还有未完成的订单，先和客人沟通改期再改状态");
         }
-        clothes.setStatus(status);
-        updateById(clothes);
+        Clothes patch = new Clothes();
+        patch.setId(id);
+        patch.setStatus(status);
+        dao.update(patch);
     }
 
     private void validate(Clothes clothes, boolean isCreate) {
-        if (!StringUtils.hasText(clothes.getClothesName())) {
+        if (!hasText(clothes.getClothesName())) {
             throw new BizException("服装名称不能为空");
         }
         if (clothes.getStatus() == null) {
@@ -126,14 +136,12 @@ public class ClothesServiceImpl extends ServiceImpl<ClothesMapper, Clothes> impl
         if (clothes.getIsOnline() != null && clothes.getIsOnline() != 0 && clothes.getIsOnline() != 1) {
             throw new BizException("上下架状态只能是 0 或 1");
         }
-        if (clothes.getCategoryId() != null && categoryMapper.selectById(clothes.getCategoryId()) == null) {
+        if (clothes.getCategoryId() != null && categoryDao.findById(clothes.getCategoryId()) == null) {
             throw new BizException("所属分类不存在");
         }
         // 同一分类下不能有重名服装，否则顾客挑的时候会懵
-        long same = baseMapper.selectCount(Wrappers.<Clothes>lambdaQuery()
-                .eq(Clothes::getClothesName, clothes.getClothesName())
-                .eq(clothes.getCategoryId() != null, Clothes::getCategoryId, clothes.getCategoryId())
-                .ne(!isCreate && clothes.getId() != null, Clothes::getId, clothes.getId()));
+        long same = dao.countSameName(clothes.getClothesName(), clothes.getCategoryId(),
+                isCreate ? null : clothes.getId());
         if (same > 0) {
             throw new BizException("这个分类里已经有同名服装了");
         }
@@ -143,7 +151,7 @@ public class ClothesServiceImpl extends ServiceImpl<ClothesMapper, Clothes> impl
 
     @Override
     public List<ClothesCategory> listCategories() {
-        return categoryMapper.selectList(null);
+        return categoryDao.listAll();
     }
 
     @Override
@@ -152,41 +160,41 @@ public class ClothesServiceImpl extends ServiceImpl<ClothesMapper, Clothes> impl
         if (category.getSort() == null) {
             category.setSort(0);
         }
-        categoryMapper.insert(category);
+        categoryDao.insert(category);
         return category;
     }
 
     @Override
     public void modifyCategory(ClothesCategory category) {
-        if (category.getId() == null || categoryMapper.selectById(category.getId()) == null) {
+        if (category.getId() == null || categoryDao.findById(category.getId()) == null) {
             throw new BizException("分类不存在");
         }
         checkCategoryName(category, false);
-        categoryMapper.updateById(category);
+        categoryDao.update(category);
     }
 
     @Override
     public void removeCategory(Long id) {
-        if (categoryMapper.selectById(id) == null) {
+        if (categoryDao.findById(id) == null) {
             throw new BizException("分类不存在");
         }
-        Long used = baseMapper.selectCount(Wrappers.<Clothes>lambdaQuery().eq(Clothes::getCategoryId, id));
-        if (used > 0) {
+        if (dao.countByCategory(id) > 0) {
             throw new BizException("这个分类下还有服装，先把服装挪走再删分类");
         }
-        categoryMapper.deleteById(id);
+        categoryDao.logicDelete(id);
     }
 
     private void checkCategoryName(ClothesCategory category, boolean isCreate) {
-        if (!StringUtils.hasText(category.getCategoryName())) {
+        if (!hasText(category.getCategoryName())) {
             throw new BizException("分类名称不能为空");
         }
-        Long same = categoryMapper.selectCount(
-                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<ClothesCategory>()
-                        .eq(ClothesCategory::getCategoryName, category.getCategoryName())
-                        .ne(!isCreate && category.getId() != null, ClothesCategory::getId, category.getId()));
+        long same = categoryDao.countSameName(category.getCategoryName(), isCreate ? null : category.getId());
         if (same > 0) {
             throw new BizException("这个分类名已经有了");
         }
+    }
+
+    private boolean hasText(String s) {
+        return s != null && !s.isBlank();
     }
 }

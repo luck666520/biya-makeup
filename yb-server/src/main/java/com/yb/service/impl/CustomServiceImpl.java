@@ -1,19 +1,16 @@
 package com.yb.service.impl;
 
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yb.common.BizException;
 import com.yb.common.UserContext;
+import com.yb.dao.CustomMessageDao;
+import com.yb.dao.CustomOrderDao;
+import com.yb.dao.SysUserDao;
 import com.yb.entity.CustomMessage;
 import com.yb.entity.CustomOrder;
 import com.yb.entity.SysUser;
-import com.yb.dao.CustomMessageMapper;
-import com.yb.dao.CustomOrderMapper;
-import com.yb.dao.SysUserMapper;
 import com.yb.service.AvatarService;
 import com.yb.service.CustomService;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
+import com.yb.service.ServiceFactory;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -25,32 +22,26 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 
-@Service
-public class CustomServiceImpl extends ServiceImpl<CustomOrderMapper, CustomOrder> implements CustomService {
+/**
+ * 定制妆造业务：顾客提需求 → 店员受理 → 报价与方案 → 完成
+ */
+public class CustomServiceImpl implements CustomService {
 
     private static final DateTimeFormatter NO_FMT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
-    private final SysUserMapper sysUserMapper;
-    private final AvatarService avatarService;
-    private final CustomMessageMapper messageMapper;
-
-    public CustomServiceImpl(SysUserMapper sysUserMapper,
-                             AvatarService avatarService,
-                             CustomMessageMapper messageMapper) {
-        this.sysUserMapper = sysUserMapper;
-        this.avatarService = avatarService;
-        this.messageMapper = messageMapper;
-    }
+    private final CustomOrderDao dao = new CustomOrderDao();
+    private final CustomMessageDao messageDao = new CustomMessageDao();
+    private final SysUserDao sysUserDao = new SysUserDao();
+    private final AvatarService avatarService = ServiceFactory.avatar();
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public CustomOrder create(CustomOrder order) {
         order.setId(null);
         order.setUserId(UserContext.requireUserId());
-        if (!StringUtils.hasText(order.getStyleDesc())) {
+        if (order.getStyleDesc() == null || order.getStyleDesc().isBlank()) {
             throw new BizException("写一句想要什么风格，不然店员没法给方案");
         }
-        if (order.getStyleDesc() != null && order.getStyleDesc().length() > 2000) {
+        if (order.getStyleDesc().length() > 2000) {
             throw new BizException("需求写得有点长，精简到 2000 字以内");
         }
         if (order.getAvatarId() != null) {
@@ -72,32 +63,25 @@ public class CustomServiceImpl extends ServiceImpl<CustomOrderMapper, CustomOrde
         order.setQuotePrice(null);
         order.setOrderDate(null);
         order.setTimeSlot(null);
-        save(order);
-        return getById(order.getId());
+        dao.insert(order);
+        return dao.findById(order.getId());
     }
 
     @Override
     public List<Map<String, Object>> listMine(Integer status) {
         Long me = UserContext.requireUserId();
-        return toMaps(lambdaQuery()
-                .eq(CustomOrder::getUserId, me)
-                .eq(status != null, CustomOrder::getStatus, status)
-                .orderByDesc(CustomOrder::getCreateTime)
-                .list());
+        return toMaps(dao.listByUser(me, status));
     }
 
     @Override
     public List<Map<String, Object>> listAll(Integer status) {
         UserContext.requireStaff();
-        return toMaps(lambdaQuery()
-                .eq(status != null, CustomOrder::getStatus, status)
-                .orderByDesc(CustomOrder::getCreateTime)
-                .list());
+        return toMaps(dao.listAll(status));
     }
 
     @Override
     public Map<String, Object> detail(Long id) {
-        CustomOrder o = getById(id);
+        CustomOrder o = dao.findById(id);
         if (o == null) {
             throw new BizException("定制单不存在");
         }
@@ -113,46 +97,47 @@ public class CustomServiceImpl extends ServiceImpl<CustomOrderMapper, CustomOrde
     public void accept(Long id) {
         UserContext.requireStaff();
         CustomOrder o = mustGet(id);
-        if (o.getStatus() != 0) {
+        if (o.getStatus() == null || o.getStatus() != 0) {
             throw new BizException("这单已经受理过了");
         }
-        o.setStatus(1);
-        updateById(o);
+        // 注意：状态 0 的「只改状态」写法，直接拼 SQL 更直观
+        patchStatus(id, 1);
     }
 
     @Override
     public void quote(Long id, BigDecimal price, String plan, LocalDate orderDate, String timeSlot) {
         UserContext.requireStaff();
         CustomOrder o = mustGet(id);
-        if (o.getStatus() == 3) {
+        if (o.getStatus() != null && o.getStatus() == 3) {
             throw new BizException("这单已经完成了，不用再报价");
         }
-        if (o.getStatus() == 4) {
+        if (o.getStatus() != null && o.getStatus() == 4) {
             throw new BizException("顾客已经取消，报不了价");
         }
         if (price == null || price.compareTo(BigDecimal.ZERO) <= 0) {
             throw new BizException("报价要填个大于 0 的数");
         }
-        if (!StringUtils.hasText(plan)) {
+        if (plan == null || plan.isBlank()) {
             throw new BizException("方案说明写两句，顾客才知道钱花在哪");
         }
-        o.setQuotePrice(price);
-        o.setPlanContent(plan);
-        o.setOrderDate(orderDate);
-        o.setTimeSlot(timeSlot);
-        o.setStatus(2);
-        updateById(o);
+        CustomOrder up = new CustomOrder();
+        up.setId(id);
+        up.setQuotePrice(price);
+        up.setPlanContent(plan);
+        up.setOrderDate(orderDate);
+        up.setTimeSlot(timeSlot);
+        up.setStatus(2);
+        dao.update(up);
     }
 
     @Override
     public void finish(Long id) {
         UserContext.requireStaff();
         CustomOrder o = mustGet(id);
-        if (o.getStatus() != 2) {
+        if (o.getStatus() == null || o.getStatus() != 2) {
             throw new BizException("只有已报价的单才能标记完成");
         }
-        o.setStatus(3);
-        updateById(o);
+        patchStatus(id, 3);
     }
 
     @Override
@@ -162,14 +147,13 @@ public class CustomServiceImpl extends ServiceImpl<CustomOrderMapper, CustomOrde
         if (!me.equals(o.getUserId())) {
             throw new BizException("这单不是你的");
         }
-        if (o.getStatus() == 3) {
+        if (o.getStatus() != null && o.getStatus() == 3) {
             throw new BizException("已经完成的定制单不能取消");
         }
-        if (o.getStatus() == 4) {
+        if (o.getStatus() != null && o.getStatus() == 4) {
             throw new BizException("这单已经取消过了");
         }
-        o.setStatus(4);
-        updateById(o);
+        patchStatus(id, 4);
     }
 
     @Override
@@ -181,7 +165,9 @@ public class CustomServiceImpl extends ServiceImpl<CustomOrderMapper, CustomOrde
         if (!staff && !me.equals(o.getUserId())) {
             throw new BizException("这单不是你的");
         }
-        if (!StringUtils.hasText(content) && !StringUtils.hasText(imgUrl)) {
+        boolean noText = content == null || content.isBlank();
+        boolean noImg = imgUrl == null || imgUrl.isBlank();
+        if (noText && noImg) {
             throw new BizException("说点什么再发");
         }
         CustomMessage m = new CustomMessage();
@@ -191,17 +177,14 @@ public class CustomServiceImpl extends ServiceImpl<CustomOrderMapper, CustomOrde
         m.setContent(content);
         m.setImgUrl(imgUrl);
         m.setIsRead(0);
-        messageMapper.insert(m);
-        return messageMapper.selectById(m.getId());
+        messageDao.insert(m);
+        return messageDao.findById(m.getId());
     }
 
     @Override
     public List<Map<String, Object>> listMessages(Long customOrderId) {
         mustGet(customOrderId);
-        List<CustomMessage> list = messageMapper.selectList(
-                new com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper<CustomMessage>()
-                        .eq(CustomMessage::getCustomOrderId, customOrderId)
-                        .orderByAsc(CustomMessage::getCreateTime));
+        List<CustomMessage> list = messageDao.listByOrder(customOrderId);
         List<Map<String, Object>> out = new ArrayList<>();
         for (CustomMessage m : list) {
             Map<String, Object> mm = new LinkedHashMap<>();
@@ -219,8 +202,16 @@ public class CustomServiceImpl extends ServiceImpl<CustomOrderMapper, CustomOrde
 
     // ---------- 内部 ----------
 
+    /** 只改状态（受理、完成、取消都用它） */
+    private void patchStatus(Long id, int status) {
+        CustomOrder up = new CustomOrder();
+        up.setId(id);
+        up.setStatus(status);
+        dao.update(up);
+    }
+
     private CustomOrder mustGet(Long id) {
-        CustomOrder o = getById(id);
+        CustomOrder o = dao.findById(id);
         if (o == null) {
             throw new BizException("定制单不存在");
         }
@@ -231,7 +222,7 @@ public class CustomServiceImpl extends ServiceImpl<CustomOrderMapper, CustomOrde
         if (type != null && type == 2) {
             return "店员";
         }
-        SysUser u = sysUserMapper.selectById(senderId);
+        SysUser u = sysUserDao.findById(senderId);
         return u == null ? "顾客" : u.getUsername();
     }
 
@@ -248,7 +239,7 @@ public class CustomServiceImpl extends ServiceImpl<CustomOrderMapper, CustomOrde
         m.put("id", o.getId());
         m.put("customNo", o.getCustomNo());
         m.put("userId", o.getUserId());
-        SysUser u = sysUserMapper.selectById(o.getUserId());
+        SysUser u = sysUserDao.findById(o.getUserId());
         m.put("username", u == null ? null : u.getUsername());
         m.put("avatarId", o.getAvatarId());
         m.put("customType", o.getCustomType());

@@ -1,28 +1,24 @@
 package com.yb.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.yb.common.BizException;
 import com.yb.common.UserContext;
+import com.yb.core.Db;
+import com.yb.core.Json;
+import com.yb.dao.OrderClothesDao;
+import com.yb.dao.OrderInfoDao;
+import com.yb.dao.SysUserDao;
 import com.yb.dto.OrderCreateDTO;
 import com.yb.entity.Avatar;
 import com.yb.entity.Clothes;
 import com.yb.entity.Makeup;
-import com.yb.entity.OrderClothes;
 import com.yb.entity.OrderInfo;
 import com.yb.entity.SysUser;
-import com.yb.dao.OrderClothesMapper;
-import com.yb.dao.OrderInfoMapper;
-import com.yb.dao.SysUserMapper;
 import com.yb.service.AvatarService;
 import com.yb.service.ClothesService;
 import com.yb.service.MakeupService;
 import com.yb.service.OrderService;
+import com.yb.service.ServiceFactory;
 import com.yb.vo.OrderVO;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -37,36 +33,29 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
-@Service
-public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> implements OrderService {
+/**
+ * 订单业务
+ * <p>
+ * 跨表写（订单主表 + 订单服装关联表）用 Db.begin()/commit()/rollback() 自己控事务，
+ * 这就是原来 @Transactional 干的事。
+ */
+public class OrderServiceImpl implements OrderService {
 
     private static final DateTimeFormatter NO_FMT = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
 
-    private final OrderClothesMapper orderClothesMapper;
-    private final ClothesService clothesService;
-    private final MakeupService makeupService;
-    private final AvatarService avatarService;
-    private final SysUserMapper sysUserMapper;
-    private final ObjectMapper objectMapper;
-
-    public OrderServiceImpl(OrderClothesMapper orderClothesMapper,
-                            ClothesService clothesService,
-                            MakeupService makeupService,
-                            AvatarService avatarService,
-                            SysUserMapper sysUserMapper,
-                            ObjectMapper objectMapper) {
-        this.orderClothesMapper = orderClothesMapper;
-        this.clothesService = clothesService;
-        this.makeupService = makeupService;
-        this.avatarService = avatarService;
-        this.sysUserMapper = sysUserMapper;
-        this.objectMapper = objectMapper;
-    }
+    private final OrderInfoDao orderDao = new OrderInfoDao();
+    private final OrderClothesDao orderClothesDao = new OrderClothesDao();
+    private final SysUserDao sysUserDao = new SysUserDao();
+    private final ClothesService clothesService = ServiceFactory.clothes();
+    private final MakeupService makeupService = ServiceFactory.makeup();
+    private final AvatarService avatarService = ServiceFactory.avatar();
 
     @Override
-    @Transactional(rollbackFor = Exception.class)
     public OrderVO create(OrderCreateDTO dto) {
         Long userId = UserContext.requireUserId();
+        if (dto == null || dto.getOrderDate() == null) {
+            throw new BizException("请选择预约日期");
+        }
         LocalDate date = dto.getOrderDate();
         String slot = dto.getTimeSlot() == null ? "" : dto.getTimeSlot().trim();
 
@@ -105,7 +94,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
             if (c.getStatus() != null && c.getStatus() != 0) {
                 throw new BizException("「" + c.getClothesName() + "」正在清洗或维修，换一件或者换个时间");
             }
-            if (orderClothesMapper.countClothesConflict(clothesId, date, slot) > 0) {
+            if (orderDao.countClothesConflict(clothesId, date, slot) > 0) {
                 throw new BizException("「" + c.getClothesName() + "」这个时段已经被约走了，换个时段试试");
             }
             clothesList.add(c);
@@ -145,13 +134,18 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
         order.setAmount(amount);
         order.setStatus(0);
         order.setRemark(dto.getRemark());
-        save(order);
 
-        for (Clothes c : clothesList) {
-            OrderClothes oc = new OrderClothes();
-            oc.setOrderId(order.getId());
-            oc.setClothesId(c.getId());
-            orderClothesMapper.insert(oc);
+        // 订单主表和关联表要么一起成功，要么一起回滚
+        Db.begin();
+        try {
+            orderDao.insert(order);
+            for (Clothes c : clothesList) {
+                orderClothesDao.insert(order.getId(), c.getId());
+            }
+            Db.commit();
+        } catch (RuntimeException e) {
+            Db.rollback();
+            throw e;
         }
 
         return detail(order.getId());
@@ -160,17 +154,17 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
     @Override
     public List<OrderVO> listMine(Integer status) {
         Long userId = UserContext.requireUserId();
-        List<OrderInfo> list = lambdaQuery()
-                .eq(OrderInfo::getUserId, userId)
-                .eq(status != null, OrderInfo::getStatus, status)
-                .orderByDesc(OrderInfo::getCreateTime)
-                .list();
-        return list.stream().map(this::toVO).toList();
+        List<OrderInfo> list = orderDao.listByUser(userId, status);
+        List<OrderVO> result = new ArrayList<>();
+        for (OrderInfo o : list) {
+            result.add(toVO(o));
+        }
+        return result;
     }
 
     @Override
     public OrderVO detail(Long id) {
-        OrderInfo order = getById(id);
+        OrderInfo order = orderDao.findById(id);
         if (order == null) {
             throw new BizException("订单不存在");
         }
@@ -183,7 +177,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
 
     @Override
     public void cancel(Long id) {
-        OrderInfo order = getById(id);
+        OrderInfo order = orderDao.findById(id);
         if (order == null) {
             throw new BizException("订单不存在");
         }
@@ -203,17 +197,18 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
         if (order.getOrderDate() != null && order.getOrderDate().isBefore(LocalDate.now())) {
             throw new BizException("已经过了预约日期，取消请联系店家");
         }
-        changeStatus(id, 4, null);
+        orderDao.updateStatus(id, 4, null);
     }
 
     @Override
     public List<OrderVO> listAll(Integer status) {
         UserContext.requireStaff();
-        List<OrderInfo> list = lambdaQuery()
-                .eq(status != null, OrderInfo::getStatus, status)
-                .orderByDesc(OrderInfo::getCreateTime)
-                .list();
-        return list.stream().map(this::toVO).toList();
+        List<OrderInfo> list = orderDao.listAll(status);
+        List<OrderVO> result = new ArrayList<>();
+        for (OrderInfo o : list) {
+            result.add(toVO(o));
+        }
+        return result;
     }
 
     @Override
@@ -224,13 +219,13 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
         if (s != 0 && s != 2) {
             throw new BizException("只有待审核或已改期的订单可以确认");
         }
-        changeStatus(id, 1, null);
+        orderDao.updateStatus(id, 1, null);
     }
 
     @Override
     public void reject(Long id, String reason) {
         UserContext.requireStaff();
-        if (!StringUtils.hasText(reason)) {
+        if (reason == null || reason.isBlank()) {
             throw new BizException("驳回要写个理由，方便顾客知道怎么改");
         }
         OrderInfo order = mustGet(id);
@@ -238,7 +233,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
         if (s != 0 && s != 2) {
             throw new BizException("只有待审核或已改期的订单可以驳回");
         }
-        changeStatus(id, 5, reason.trim());
+        orderDao.updateStatus(id, 5, reason.trim());
     }
 
     @Override
@@ -248,27 +243,17 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
         if (order.getStatus() == null || order.getStatus() != 1) {
             throw new BizException("只有已确认的订单可以标记完成");
         }
-        changeStatus(id, 3, null);
+        orderDao.updateStatus(id, 3, null);
     }
 
     // ---------------- 内部 ----------------
 
     private OrderInfo mustGet(Long id) {
-        OrderInfo order = getById(id);
+        OrderInfo order = orderDao.findById(id);
         if (order == null) {
             throw new BizException("订单不存在");
         }
         return order;
-    }
-
-    private void changeStatus(Long id, int status, String rejectReason) {
-        OrderInfo up = new OrderInfo();
-        up.setId(id);
-        up.setStatus(status);
-        if (rejectReason != null) {
-            up.setRejectReason(rejectReason);
-        }
-        updateById(up);
     }
 
     private boolean isStaff() {
@@ -291,11 +276,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
         m.put("waist", a.getWaist());
         m.put("hip", a.getHip());
         m.put("remark", a.getRemark());
-        try {
-            return objectMapper.writeValueAsString(m);
-        } catch (Exception e) {
-            return null;
-        }
+        return Json.write(m);
     }
 
     private OrderVO toVO(OrderInfo order) {
@@ -326,14 +307,14 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
                 vo.setMakeupPrice(m.getPrice());
             }
         }
-        SysUser u = sysUserMapper.selectById(order.getUserId());
+        SysUser u = sysUserDao.findById(order.getUserId());
         vo.setUsername(u == null ? null : u.getUsername());
 
-        List<Long> ids = orderClothesMapper.listClothesIds(order.getId());
+        List<Long> ids = orderClothesDao.listClothesIds(order.getId());
         if (ids != null && !ids.isEmpty()) {
             vo.setClothesList(clothesService.listByIds(ids));
         } else {
-            vo.setClothesList(List.of());
+            vo.setClothesList(new ArrayList<>());
         }
         return vo;
     }
@@ -347,10 +328,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
             throw new BizException("这是已经过去的日期了");
         }
         // 待审核、已确认、已改期都算占着档期
-        List<OrderInfo> orders = lambdaQuery()
-                .eq(OrderInfo::getOrderDate, date)
-                .in(OrderInfo::getStatus, 0, 1, 2)
-                .list();
+        List<OrderInfo> orders = orderDao.listActiveByDate(date);
 
         Map<String, Integer> countBySlot = new LinkedHashMap<>();
         Map<String, Set<Long>> clothesBySlot = new LinkedHashMap<>();
@@ -363,7 +341,7 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
             }
             countBySlot.merge(s, 1, Integer::sum);
             Set<Long> cs = clothesBySlot.computeIfAbsent(s, k -> new LinkedHashSet<>());
-            List<Long> ids = orderClothesMapper.listClothesIds(o.getId());
+            List<Long> ids = orderClothesDao.listClothesIds(o.getId());
             if (ids != null) {
                 cs.addAll(ids);
             }
@@ -379,9 +357,9 @@ public class OrderServiceImpl extends ServiceImpl<OrderInfoMapper, OrderInfo> im
             m.put("timeSlot", s);
             m.put("count", e.getValue());
             Set<Long> cs = clothesBySlot.get(s);
-            m.put("clothesIds", cs == null ? List.of() : new ArrayList<>(cs));
+            m.put("clothesIds", cs == null ? new ArrayList<>() : new ArrayList<>(cs));
             Set<Long> ms = makeupBySlot.get(s);
-            m.put("makeupIds", ms == null ? List.of() : new ArrayList<>(ms));
+            m.put("makeupIds", ms == null ? new ArrayList<>() : new ArrayList<>(ms));
             list.add(m);
         }
 

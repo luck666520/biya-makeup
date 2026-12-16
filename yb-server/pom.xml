@@ -4,64 +4,39 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <parent>
-        <groupId>org.springframework.boot</groupId>
-        <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.2.5</version>
-        <relativePath/>
-    </parent>
-
     <groupId>com.yb</groupId>
     <artifactId>yb-server</artifactId>
     <version>1.0.0</version>
-    <!-- war 包：既能放进外部 Tomcat 10.1 的 webapps，也能用内嵌 Tomcat 直接跑 main -->
     <packaging>war</packaging>
     <name>yb-server</name>
-    <description>彼雅妆造 后端服务</description>
+    <description>彼雅妆造 后端服务（Servlet + JSP + JDBC，无框架）</description>
 
     <properties>
-        <java.version>17</java.version>
+        <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <!-- 依赖版本统一锁在这里，避免隐式升级 -->
         <jakarta.servlet.version>6.0.0</jakarta.servlet.version>
+        <jakarta.jsp.version>3.1.1</jakarta.jsp.version>
         <jakarta.jstl.api.version>3.0.0</jakarta.jstl.api.version>
         <jakarta.jstl.impl.version>3.0.1</jakarta.jstl.impl.version>
         <mysql.connector.version>8.3.0</mysql.connector.version>
-        <hikaricp.version>5.1.0</hikaricp.version>
-        <mybatis.plus.version>3.5.5</mybatis.plus.version>
     </properties>
 
     <dependencies>
-        <!-- 排除内嵌 Tomcat，改为 provided：部署到外部 Tomcat 10.1 由容器提供 -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-web</artifactId>
-            <exclusions>
-                <exclusion>
-                    <groupId>org.springframework.boot</groupId>
-                    <artifactId>spring-boot-starter-tomcat</artifactId>
-                </exclusion>
-            </exclusions>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-tomcat</artifactId>
-            <scope>provided</scope>
-        </dependency>
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-validation</artifactId>
-        </dependency>
-
-        <!-- Servlet 规范接口：编译期用，运行期由内嵌 Tomcat 10.1 提供 -->
+        <!-- Servlet 6.0 规范接口：编译期需要，运行期由 Tomcat 10.1 提供 -->
         <dependency>
             <groupId>jakarta.servlet</groupId>
             <artifactId>jakarta.servlet-api</artifactId>
             <version>${jakarta.servlet.version}</version>
             <scope>provided</scope>
         </dependency>
+        <dependency>
+            <groupId>jakarta.servlet.jsp</groupId>
+            <artifactId>jakarta.servlet.jsp-api</artifactId>
+            <version>${jakarta.jsp.version}</version>
+            <scope>provided</scope>
+        </dependency>
 
-        <!-- JSTL 3.0：规范要求的标签库依赖，接口 + 实现两个坐标都要有 -->
+        <!-- JSTL 3.0：JSP 页面用 c:forEach 等标签，算规范自带的标签库 -->
         <dependency>
             <groupId>jakarta.servlet.jsp.jstl</groupId>
             <artifactId>jakarta.servlet.jsp.jstl-api</artifactId>
@@ -73,51 +48,28 @@
             <version>${jakarta.jstl.impl.version}</version>
         </dependency>
 
-        <!-- 连接池：Spring Boot 默认就用 HikariCP，这里固定版本 -->
-        <dependency>
-            <groupId>com.zaxxer</groupId>
-            <artifactId>HikariCP</artifactId>
-            <version>${hikaricp.version}</version>
-        </dependency>
-
-        <dependency>
-            <groupId>com.baomidou</groupId>
-            <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
-            <version>${mybatis.plus.version}</version>
-        </dependency>
-
+        <!-- MySQL 驱动，JDBC 直连 -->
         <dependency>
             <groupId>com.mysql</groupId>
             <artifactId>mysql-connector-j</artifactId>
             <version>${mysql.connector.version}</version>
-            <scope>runtime</scope>
-        </dependency>
-
-        <dependency>
-            <groupId>org.projectlombok</groupId>
-            <artifactId>lombok</artifactId>
-            <optional>true</optional>
-        </dependency>
-
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
         </dependency>
     </dependencies>
 
     <build>
+        <finalName>yb-server-1.0.0</finalName>
         <plugins>
             <plugin>
-                <groupId>org.springframework.boot</groupId>
-                <artifactId>spring-boot-maven-plugin</artifactId>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.13.0</version>
+            </plugin>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
                 <configuration>
-                    <excludes>
-                        <exclude>
-                            <groupId>org.projectlombok</groupId>
-                            <artifactId>lombok</artifactId>
-                        </exclude>
-                    </excludes>
+                    <failOnMissingWebXml>false</failOnMissingWebXml>
                 </configuration>
             </plugin>
         </plugins>

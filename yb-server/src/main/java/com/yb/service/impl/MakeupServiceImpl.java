@@ -1,44 +1,36 @@
 package com.yb.service.impl;
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yb.common.BizException;
+import com.yb.dao.MakeupCategoryDao;
+import com.yb.dao.MakeupDao;
 import com.yb.entity.Makeup;
 import com.yb.entity.MakeupCategory;
-import com.yb.dao.MakeupCategoryMapper;
-import com.yb.dao.MakeupMapper;
 import com.yb.service.MakeupService;
-import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.List;
 
-@Service
-public class MakeupServiceImpl extends ServiceImpl<MakeupMapper, Makeup> implements MakeupService {
+/**
+ * 妆面套餐业务
+ */
+public class MakeupServiceImpl implements MakeupService {
 
-    private final MakeupCategoryMapper categoryMapper;
-
-    public MakeupServiceImpl(MakeupCategoryMapper categoryMapper) {
-        this.categoryMapper = categoryMapper;
-    }
+    private final MakeupDao dao = new MakeupDao();
+    private final MakeupCategoryDao categoryDao = new MakeupCategoryDao();
 
     @Override
     public List<Makeup> listForAdmin(Long categoryId) {
-        return lambdaQuery()
-                .eq(categoryId != null, Makeup::getCategoryId, categoryId)
-                .orderByDesc(Makeup::getCreateTime)
-                .list();
+        return dao.list(categoryId);
     }
 
     @Override
     public List<Makeup> listOnline(Long categoryId) {
-        return lambdaQuery()
-                .eq(Makeup::getIsOnline, 1)
-                .eq(categoryId != null, Makeup::getCategoryId, categoryId)
-                .orderByDesc(Makeup::getCreateTime)
-                .list();
+        return dao.listOnline(categoryId);
+    }
+
+    @Override
+    public Makeup getById(Long id) {
+        return id == null ? null : dao.findById(id);
     }
 
     @Override
@@ -46,19 +38,30 @@ public class MakeupServiceImpl extends ServiceImpl<MakeupMapper, Makeup> impleme
         // 新建一律先下架，上架统一走 changeOnline，那里会校验封面与价格
         makeup.setIsOnline(0);
         validate(makeup, true);
-        save(makeup);
-        return getById(makeup.getId());
+        dao.insert(makeup);
+        return dao.findById(makeup.getId());
     }
 
     @Override
     public void modify(Makeup makeup) {
-        if (makeup.getId() == null || getById(makeup.getId()) == null) {
+        if (makeup.getId() == null) {
             throw new BizException("套餐不存在");
+        }
+        Makeup old = getById(makeup.getId());
+        if (old == null) {
+            throw new BizException("套餐不存在");
+        }
+        // 前端只传要改的字段时，名称和分类沿用原来的
+        if (makeup.getMakeupName() == null || makeup.getMakeupName().isBlank()) {
+            makeup.setMakeupName(old.getMakeupName());
+        }
+        if (makeup.getCategoryId() == null) {
+            makeup.setCategoryId(old.getCategoryId());
         }
         // 上下架不在这里改，避免绕过封面与价格校验
         makeup.setIsOnline(null);
         validate(makeup, false);
-        updateById(makeup);
+        dao.update(makeup);
     }
 
     @Override
@@ -66,10 +69,10 @@ public class MakeupServiceImpl extends ServiceImpl<MakeupMapper, Makeup> impleme
         if (getById(id) == null) {
             throw new BizException("套餐不存在");
         }
-        if (baseMapper.countUnfinishedOrders(id) > 0) {
+        if (dao.countUnfinishedOrders(id) > 0) {
             throw new BizException("这个套餐还有未完成的订单，先下架吧，别直接删");
         }
-        removeById(id);
+        dao.logicDelete(id);
     }
 
     @Override
@@ -82,19 +85,21 @@ public class MakeupServiceImpl extends ServiceImpl<MakeupMapper, Makeup> impleme
             throw new BizException("上下架状态只能是 0 或 1");
         }
         if (isOnline == 1) {
-            if (!StringUtils.hasText(makeup.getCoverImg())) {
+            if (!hasText(makeup.getCoverImg())) {
                 throw new BizException("还没有封面图，传一张再上架");
             }
             if (makeup.getPrice() == null || makeup.getPrice().compareTo(BigDecimal.ZERO) <= 0) {
                 throw new BizException("价格还没填，填好了再上架");
             }
         }
-        makeup.setIsOnline(isOnline);
-        updateById(makeup);
+        Makeup patch = new Makeup();
+        patch.setId(id);
+        patch.setIsOnline(isOnline);
+        dao.update(patch);
     }
 
     private void validate(Makeup makeup, boolean isCreate) {
-        if (!StringUtils.hasText(makeup.getMakeupName())) {
+        if (!hasText(makeup.getMakeupName())) {
             throw new BizException("套餐名称不能为空");
         }
         if (makeup.getIsOnline() != null && makeup.getIsOnline() != 0 && makeup.getIsOnline() != 1) {
@@ -109,13 +114,11 @@ public class MakeupServiceImpl extends ServiceImpl<MakeupMapper, Makeup> impleme
         if (makeup.getDuration() != null && makeup.getDuration() <= 0) {
             throw new BizException("时长要填大于 0 的分钟数");
         }
-        if (makeup.getCategoryId() != null && categoryMapper.selectById(makeup.getCategoryId()) == null) {
+        if (makeup.getCategoryId() != null && categoryDao.findById(makeup.getCategoryId()) == null) {
             throw new BizException("所属分类不存在");
         }
-        long same = baseMapper.selectCount(Wrappers.<Makeup>lambdaQuery()
-                .eq(Makeup::getMakeupName, makeup.getMakeupName())
-                .eq(makeup.getCategoryId() != null, Makeup::getCategoryId, makeup.getCategoryId())
-                .ne(!isCreate && makeup.getId() != null, Makeup::getId, makeup.getId()));
+        long same = dao.countSameName(makeup.getMakeupName(), makeup.getCategoryId(),
+                isCreate ? null : makeup.getId());
         if (same > 0) {
             throw new BizException("这个分类里已经有同名套餐了");
         }
@@ -125,7 +128,7 @@ public class MakeupServiceImpl extends ServiceImpl<MakeupMapper, Makeup> impleme
 
     @Override
     public List<MakeupCategory> listCategories() {
-        return categoryMapper.selectList(null);
+        return categoryDao.listAll();
     }
 
     @Override
@@ -134,40 +137,41 @@ public class MakeupServiceImpl extends ServiceImpl<MakeupMapper, Makeup> impleme
         if (category.getSort() == null) {
             category.setSort(0);
         }
-        categoryMapper.insert(category);
+        categoryDao.insert(category);
         return category;
     }
 
     @Override
     public void modifyCategory(MakeupCategory category) {
-        if (category.getId() == null || categoryMapper.selectById(category.getId()) == null) {
+        if (category.getId() == null || categoryDao.findById(category.getId()) == null) {
             throw new BizException("分类不存在");
         }
         checkCategoryName(category, false);
-        categoryMapper.updateById(category);
+        categoryDao.update(category);
     }
 
     @Override
     public void removeCategory(Long id) {
-        if (categoryMapper.selectById(id) == null) {
+        if (categoryDao.findById(id) == null) {
             throw new BizException("分类不存在");
         }
-        Long used = baseMapper.selectCount(Wrappers.<Makeup>lambdaQuery().eq(Makeup::getCategoryId, id));
-        if (used > 0) {
+        if (dao.countByCategory(id) > 0) {
             throw new BizException("这个分类下还有套餐，先把套餐挪走再删分类");
         }
-        categoryMapper.deleteById(id);
+        categoryDao.logicDelete(id);
     }
 
     private void checkCategoryName(MakeupCategory category, boolean isCreate) {
-        if (!StringUtils.hasText(category.getCategoryName())) {
+        if (!hasText(category.getCategoryName())) {
             throw new BizException("分类名称不能为空");
         }
-        Long same = categoryMapper.selectCount(new LambdaQueryWrapper<MakeupCategory>()
-                .eq(MakeupCategory::getCategoryName, category.getCategoryName())
-                .ne(!isCreate && category.getId() != null, MakeupCategory::getId, category.getId()));
+        long same = categoryDao.countSameName(category.getCategoryName(), isCreate ? null : category.getId());
         if (same > 0) {
             throw new BizException("这个分类名已经有了");
         }
+    }
+
+    private boolean hasText(String s) {
+        return s != null && !s.isBlank();
     }
 }

@@ -1,13 +1,11 @@
 package com.yb.service;
 
-import com.baomidou.mybatisplus.extension.service.IService;
 import com.yb.dto.OrderCreateDTO;
-import com.yb.entity.OrderInfo;
 import com.yb.vo.OrderVO;
 
 import java.util.List;
 
-public interface OrderService extends IService<OrderInfo> {
+public interface OrderService {
 
     /** 顾客下单 */
     OrderVO create(OrderCreateDTO dto);

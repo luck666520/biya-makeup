@@ -1,12 +1,11 @@
 package com.yb.service;
 
-import com.baomidou.mybatisplus.extension.service.IService;
 import com.yb.entity.WishFeedback;
 
 import java.util.List;
 import java.util.Map;
 
-public interface WishService extends IService<WishFeedback> {
+public interface WishService {
 
     /** 提交心愿或反馈 */
     WishFeedback create(WishFeedback wish);

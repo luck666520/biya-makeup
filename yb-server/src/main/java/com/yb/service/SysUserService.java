@@ -1,12 +1,10 @@
 package com.yb.service;
 
-import com.baomidou.mybatisplus.extension.service.IService;
 import com.yb.dto.LoginDTO;
 import com.yb.dto.RegisterDTO;
-import com.yb.entity.SysUser;
 import com.yb.vo.LoginVO;
 
-public interface SysUserService extends IService<SysUser> {
+public interface SysUserService {
 
     /** 注册，成功后直接返回登录态 */
     LoginVO register(RegisterDTO dto);

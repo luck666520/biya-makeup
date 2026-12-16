@@ -1,32 +1,35 @@
 package com.yb.service.impl;
 
-import com.baomidou.mybatisplus.core.toolkit.Wrappers;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yb.common.BizException;
-import com.yb.util.PasswordUtil;
-import com.yb.util.TokenUtil;
 import com.yb.common.UserContext;
+import com.yb.core.Config;
+import com.yb.dao.SysUserDao;
 import com.yb.dto.LoginDTO;
 import com.yb.dto.RegisterDTO;
 import com.yb.entity.SysUser;
-import com.yb.dao.SysUserMapper;
 import com.yb.service.SysUserService;
+import com.yb.util.PasswordUtil;
+import com.yb.util.TokenUtil;
 import com.yb.vo.LoginVO;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
-@Service
-public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> implements SysUserService {
+/**
+ * 登录注册业务
+ */
+public class SysUserServiceImpl implements SysUserService {
 
-    @Value("${yb.token.secret}")
-    private String secret;
-
-    @Value("${yb.token.expire-hours:168}")
-    private long expireHours;
+    private final SysUserDao dao = new SysUserDao();
 
     @Override
     public LoginVO register(RegisterDTO dto) {
+        if (dto == null || dto.getUsername() == null || dto.getUsername().isBlank()) {
+            throw new BizException("请填写账号");
+        }
+        if (dto.getPassword() == null || dto.getPassword().isBlank()) {
+            throw new BizException("请填写密码");
+        }
+        if (dto.getPhone() == null || dto.getPhone().isBlank()) {
+            throw new BizException("请填写手机号");
+        }
         String username = dto.getUsername().trim();
         String phone = dto.getPhone().trim();
 
@@ -39,13 +42,11 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         }
 
         // 账号不能重名
-        long sameName = count(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username));
-        if (sameName > 0) {
+        if (dao.countByUsername(username) > 0) {
             throw new BizException("这个账号已经有人用了，换一个吧");
         }
         // 一个手机号只能注册一次
-        long samePhone = count(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getPhone, phone));
-        if (samePhone > 0) {
+        if (dao.countByPhone(phone) > 0) {
             throw new BizException("这个手机号已经注册过了，直接登录就行");
         }
 
@@ -54,20 +55,21 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
         user.setPhone(phone);
         user.setRole(role);
         user.setPassword(PasswordUtil.hash(dto.getPassword()));
-        save(user);
+        dao.insert(user);
 
-        SysUser saved = getById(user.getId());
-        return buildLogin(saved);
+        return buildLogin(dao.findById(user.getId()));
     }
 
     @Override
     public LoginVO login(LoginDTO dto) {
-        String username = dto.getUsername().trim();
-        SysUser user = getOne(Wrappers.<SysUser>lambdaQuery().eq(SysUser::getUsername, username), false);
+        if (dto == null || dto.getUsername() == null || dto.getUsername().isBlank()) {
+            throw new BizException("请填写账号");
+        }
+        SysUser user = dao.findByUsername(dto.getUsername().trim());
         if (user == null) {
             throw new BizException("账号或密码不对");
         }
-        if (!StringUtils.hasText(user.getPassword())) {
+        if (user.getPassword() == null || user.getPassword().isBlank()) {
             throw new BizException("这个账号还没有设置密码，请联系店主开通");
         }
         if (!PasswordUtil.verify(dto.getPassword(), user.getPassword())) {
@@ -79,7 +81,7 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
     @Override
     public LoginVO currentUser() {
         Long userId = UserContext.requireUserId();
-        SysUser user = getById(userId);
+        SysUser user = dao.findById(userId);
         if (user == null) {
             throw new BizException("账号不存在或已被删除");
         }
@@ -92,8 +94,9 @@ public class SysUserServiceImpl extends ServiceImpl<SysUserMapper, SysUser> impl
 
     /** 组装返回体，顺便签一个 token */
     private LoginVO buildLogin(SysUser user) {
-        long ttl = expireHours * 60L * 60L * 1000L;
-        String token = TokenUtil.create(user.getId(), user.getRole() == null ? 1 : user.getRole(), ttl, secret);
+        long ttl = Config.tokenTtl();
+        String token = TokenUtil.create(user.getId(), user.getRole() == null ? 1 : user.getRole(),
+                ttl, Config.tokenSecret());
 
         LoginVO vo = new LoginVO();
         vo.setId(user.getId());

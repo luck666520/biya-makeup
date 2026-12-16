@@ -1,0 +1,6 @@
+# 复制本文件为 db.properties，填上自己电脑的数据库账号
+db.driver=com.mysql.cj.jdbc.Driver
+db.url=jdbc:mysql://127.0.0.1:3306/yb_makeup?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true&useSSL=false
+db.username=root
+db.password=你的数据库密码
+db.poolSize=10

@@ -14,11 +14,11 @@ import java.io.IOException;
  * 统一编码过滤器
  * <p>
  * 所有请求强制按 UTF-8 解析参数、按 UTF-8 输出响应，避免中文参数乱码。
- * 拦截范围 /api/**，在 WebConfig 里注册（见 filterRegistration 方法）。
+ * 拦截范围 /*，在 web.xml 里注册。
  * <p>
- * 与登录拦截器（AuthInterceptor）的分工：
- * 过滤器在最外层，处理编码这类与业务无关的事；
- * 拦截器在 MVC 层，处理登录态判断这类与控制器相关的事。
+ * 与登录过滤器（AuthFilter）的分工：
+ * 编码过滤器在最外层，处理编码这类与业务无关的事；
+ * 登录过滤器只拦 /api/**，处理登录态判断这类与接口相关的事。
  */
 public class EncodingFilter implements Filter {
 
@@ -31,17 +31,18 @@ public class EncodingFilter implements Filter {
         response.setCharacterEncoding(UTF8);
 
         if (request instanceof HttpServletRequest req && response instanceof HttpServletResponse resp) {
-            // 接口一律返回 JSON，防止浏览器按别的编码猜
             String uri = req.getRequestURI();
-            if (uri != null && uri.startsWith("/api/")) {
+            String ctx = req.getContextPath();
+            String path = uri == null ? "" : uri;
+            if (ctx != null && !ctx.isEmpty() && path.startsWith(ctx)) {
+                path = path.substring(ctx.length());
+            }
+            // 接口一律返回 JSON，防止浏览器按别的编码猜
+            if (path.startsWith("/api/")) {
                 resp.setContentType("application/json;charset=UTF-8");
             }
             // 页面请求建会话，OnlineSessionListener 靠它统计在线人数
-            // 页面已统一为 JSP，同时兼容 .html（避免以后加静态页时统计漏掉）；
-            // uri 带 contextPath，根路径要按 contextPath 长度判断
-            String ctx = req.getContextPath();
-            boolean isPage = uri != null
-                    && (uri.endsWith(".jsp") || uri.endsWith(".html") || uri.equals(ctx + "/") || uri.equals("/"));
+            boolean isPage = path.endsWith(".jsp") || path.endsWith(".html") || path.equals("/") || path.isEmpty();
             if (isPage) {
                 req.getSession(true);
             }

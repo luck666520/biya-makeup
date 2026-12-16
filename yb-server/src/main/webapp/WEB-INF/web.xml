@@ -9,15 +9,44 @@
 
     <!--
       说明：
-      1. Servlet 用 @WebServlet 注解注册（见 com.yb.controller.LoginServlet / ClothesServlet），
-         这里不重复声明，避免同一个路径注册两次。
-      2. 不要在这里写 <absolute-ordering>，否则 Tomcat 不再扫描
-         SpringBootServletInitializer 的 ServletContainerInitializer，Spring 容器起不来。
+      1. Servlet / Listener 用注解注册（@WebServlet、@WebListener），
+         过滤器因为要控制顺序，统一写在这里。
+      2. 执行顺序按 <filter-mapping> 的书写顺序：
+         编码 → 跨域 → 登录校验（登录校验必须最后，不然 OPTIONS 预检会被拦）。
     -->
+
+    <!-- 1. 统一编码 -->
+    <filter>
+        <filter-name>encodingFilter</filter-name>
+        <filter-class>com.yb.filter.EncodingFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>encodingFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- 2. 跨域 -->
+    <filter>
+        <filter-name>corsFilter</filter-name>
+        <filter-class>com.yb.filter.CorsFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>corsFilter</filter-name>
+        <url-pattern>/api/*</url-pattern>
+    </filter-mapping>
+
+    <!-- 3. 登录校验 -->
+    <filter>
+        <filter-name>authFilter</filter-name>
+        <filter-class>com.yb.filter.AuthFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>authFilter</filter-name>
+        <url-pattern>/api/*</url-pattern>
+    </filter-mapping>
 
     <welcome-file-list>
         <welcome-file>index.jsp</welcome-file>
-        <welcome-file>index.html</welcome-file>
     </welcome-file-list>
 
     <session-config>

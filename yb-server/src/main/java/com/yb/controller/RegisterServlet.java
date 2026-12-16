@@ -1,6 +1,7 @@
 package com.yb.controller;
 
 import com.yb.dto.RegisterDTO;
+import com.yb.service.ServiceFactory;
 import com.yb.service.SysUserService;
 import com.yb.vo.LoginVO;
 import jakarta.servlet.ServletException;
@@ -9,13 +10,11 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import org.springframework.context.ApplicationContext;
-import org.springframework.web.context.support.WebApplicationContextUtils;
 
 import java.io.IOException;
 
 /**
- * 注册控制器（Servlet 写法，配合 login.jsp 的注册页签）
+ * 注册（Servlet + JSP 写法，配合 login.jsp 的注册页签）
  * <p>
  * POST /register → 校验通过直接建号并写 session，然后跳首页
  */
@@ -23,6 +22,8 @@ import java.io.IOException;
 public class RegisterServlet extends HttpServlet {
 
     private static final String LOGIN_PAGE = "/login.jsp";
+
+    private final SysUserService userService = ServiceFactory.sysUser();
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -48,7 +49,6 @@ public class RegisterServlet extends HttpServlet {
         }
 
         try {
-            SysUserService userService = bean(req, SysUserService.class);
             LoginVO vo = userService.register(dto);
 
             HttpSession session = req.getSession(true);
@@ -62,14 +62,6 @@ public class RegisterServlet extends HttpServlet {
             req.setAttribute("phone", phone);
             req.getRequestDispatcher(LOGIN_PAGE).forward(req, resp);
         }
-    }
-
-    private <T> T bean(HttpServletRequest req, Class<T> type) {
-        ApplicationContext ctx = WebApplicationContextUtils.getWebApplicationContext(req.getServletContext());
-        if (ctx == null) {
-            throw new IllegalStateException("Spring 容器还没起来，稍后再试");
-        }
-        return ctx.getBean(type);
     }
 
     private String trim(String s) {

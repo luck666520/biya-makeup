@@ -1,41 +1,37 @@
 package com.yb.service.impl;
 
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yb.common.BizException;
 import com.yb.common.UserContext;
+import com.yb.dao.SysUserDao;
+import com.yb.dao.WishFeedbackDao;
 import com.yb.entity.SysUser;
 import com.yb.entity.WishFeedback;
-import com.yb.dao.SysUserMapper;
-import com.yb.dao.WishFeedbackMapper;
 import com.yb.service.WishService;
-import org.springframework.stereotype.Service;
-import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
-@Service
-public class WishServiceImpl extends ServiceImpl<WishFeedbackMapper, WishFeedback> implements WishService {
+/**
+ * 心愿墙 / 意见反馈业务
+ */
+public class WishServiceImpl implements WishService {
 
-    private final SysUserMapper sysUserMapper;
-
-    public WishServiceImpl(SysUserMapper sysUserMapper) {
-        this.sysUserMapper = sysUserMapper;
-    }
+    private final WishFeedbackDao dao = new WishFeedbackDao();
+    private final SysUserDao sysUserDao = new SysUserDao();
 
     @Override
     public WishFeedback create(WishFeedback wish) {
         wish.setId(null);
         wish.setUserId(UserContext.requireUserId());
-        if (!StringUtils.hasText(wish.getTitle())) {
+        if (wish.getTitle() == null || wish.getTitle().isBlank()) {
             throw new BizException("给这条心愿起个标题");
         }
         if (wish.getTitle().length() > 100) {
             throw new BizException("标题太长了，100 字以内");
         }
-        if (!StringUtils.hasText(wish.getContent())) {
+        if (wish.getContent() == null || wish.getContent().isBlank()) {
             throw new BizException("多写两句吧，只有标题店员看不懂");
         }
         if (wish.getType() == null) {
@@ -46,54 +42,42 @@ public class WishServiceImpl extends ServiceImpl<WishFeedbackMapper, WishFeedbac
         }
         wish.setStatus(0);
         wish.setReply(null);
-        save(wish);
-        return getById(wish.getId());
+        dao.insert(wish);
+        return dao.findById(wish.getId());
     }
 
     @Override
     public List<Map<String, Object>> listMine() {
         Long me = UserContext.requireUserId();
-        return toMaps(lambdaQuery()
-                .eq(WishFeedback::getUserId, me)
-                .orderByDesc(WishFeedback::getCreateTime)
-                .list());
+        return toMaps(dao.listByUser(me));
     }
 
     @Override
     public List<Map<String, Object>> listWall(Integer type) {
-        return toMaps(lambdaQuery()
-                .eq(type != null, WishFeedback::getType, type)
-                .orderByDesc(WishFeedback::getCreateTime)
-                .list());
+        return toMaps(dao.listWall(type));
     }
 
     @Override
     public List<Map<String, Object>> listAll(Integer status) {
         UserContext.requireStaff();
-        return toMaps(lambdaQuery()
-                .eq(status != null, WishFeedback::getStatus, status)
-                .orderByDesc(WishFeedback::getCreateTime)
-                .list());
+        return toMaps(dao.listAll(status));
     }
 
     @Override
     public void reply(Long id, String reply) {
         UserContext.requireStaff();
-        WishFeedback w = getById(id);
-        if (w == null) {
+        if (dao.findById(id) == null) {
             throw new BizException("这条心愿不存在");
         }
-        if (!StringUtils.hasText(reply)) {
+        if (reply == null || reply.isBlank()) {
             throw new BizException("回复不能是空的");
         }
-        w.setReply(reply);
-        w.setStatus(1);
-        updateById(w);
+        dao.reply(id, reply);
     }
 
     @Override
     public void removeMine(Long id) {
-        WishFeedback w = getById(id);
+        WishFeedback w = dao.findById(id);
         if (w == null) {
             throw new BizException("这条心愿不存在");
         }
@@ -104,7 +88,7 @@ public class WishServiceImpl extends ServiceImpl<WishFeedbackMapper, WishFeedbac
         if (w.getStatus() != null && w.getStatus() == 1) {
             throw new BizException("店员已经回应了，留着吧");
         }
-        removeById(id);
+        dao.logicDelete(id);
     }
 
     // ---------- 内部 ----------
@@ -115,7 +99,7 @@ public class WishServiceImpl extends ServiceImpl<WishFeedbackMapper, WishFeedbac
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("id", w.getId());
             m.put("userId", w.getUserId());
-            SysUser u = sysUserMapper.selectById(w.getUserId());
+            SysUser u = sysUserDao.findById(w.getUserId());
             m.put("username", u == null ? null : u.getUsername());
             m.put("type", w.getType());
             m.put("title", w.getTitle());

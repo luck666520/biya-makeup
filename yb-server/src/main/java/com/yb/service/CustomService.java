@@ -1,6 +1,5 @@
 package com.yb.service;
 
-import com.baomidou.mybatisplus.extension.service.IService;
 import com.yb.entity.CustomMessage;
 import com.yb.entity.CustomOrder;
 
@@ -9,7 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
-public interface CustomService extends IService<CustomOrder> {
+public interface CustomService {
 
     /** 顾客提交定制需求 */
     CustomOrder create(CustomOrder order);

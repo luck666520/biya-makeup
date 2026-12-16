@@ -1,11 +1,8 @@
 package com.yb.common;
 
-import lombok.Data;
-
 /**
  * 统一返回结构，所有接口都用它包一层
  */
-@Data
 public class R<T> {
 
     private int code;
@@ -33,5 +30,29 @@ public class R<T> {
         r.code = code;
         r.msg = msg;
         return r;
+    }
+
+    public int getCode() {
+        return code;
+    }
+
+    public void setCode(int code) {
+        this.code = code;
+    }
+
+    public String getMsg() {
+        return msg;
+    }
+
+    public void setMsg(String msg) {
+        this.msg = msg;
+    }
+
+    public T getData() {
+        return data;
+    }
+
+    public void setData(T data) {
+        this.data = data;
     }
 }

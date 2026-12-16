@@ -17,10 +17,11 @@ out/
 .project
 .classpath
 
-# ---------- 本地配置（含数据库密码，不进仓库） ----------
-yb-server/src/main/resources/application.yml
-yb-server/src/main/resources/application-local.yml
-yb-server/src/main/resources/application-prod.yml
+# ---------- 本地配置 ----------
+# 本机开发用的数据库账号在 db.properties 里，随仓库走，方便换电脑直接跑；
+# 换环境时照 db.properties.example 改一份即可，不必提交改动。
+# ---------- 临时测试目录 ----------
+.tomcat-*/
 
 # ---------- 用户上传的图片 ----------
 /uploads/
