@@ -247,8 +247,14 @@ CREATE TABLE sys_dict (
 -- ---------------------------------------------------------
 -- 初始数据
 -- ---------------------------------------------------------
-INSERT INTO sys_user (username, password, role) VALUES
-('admin', '123456', 3);
+-- 账号初始口令统一为 123456，库里存的是 PBKDF2 加盐摘要，不是明文
+-- 格式：pbkdf2$迭代次数$盐(Base64)$哈希(Base64)
+INSERT INTO sys_user (username, password, role, phone) VALUES
+('admin',   'pbkdf2$12000$+ypgMl1kk7m1nvcqnzHoag==$VzJG289PiStrEXZbj1+FwOCCuMU0IH4MyLa2rFpQIHY=', 3, NULL),
+('owner',   'pbkdf2$12000$+ypgMl1kk7m1nvcqnzHoag==$VzJG289PiStrEXZbj1+FwOCCuMU0IH4MyLa2rFpQIHY=', 3, '13900000001'),
+('xiaomei', 'pbkdf2$12000$+ypgMl1kk7m1nvcqnzHoag==$VzJG289PiStrEXZbj1+FwOCCuMU0IH4MyLa2rFpQIHY=', 1, '13900000002'),
+('xiaoya',  'pbkdf2$12000$+ypgMl1kk7m1nvcqnzHoag==$VzJG289PiStrEXZbj1+FwOCCuMU0IH4MyLa2rFpQIHY=', 1, '13800138000'),
+('yang',    'pbkdf2$12000$+ypgMl1kk7m1nvcqnzHoag==$VzJG289PiStrEXZbj1+FwOCCuMU0IH4MyLa2rFpQIHY=', 1, '19189741036');
 
 INSERT INTO clothes_category (category_name, sort) VALUES
 ('汉服', 1), ('旗袍', 2), ('轻婚纱', 3), ('日常写真', 4), ('港风复古', 5), ('甜酷辣妹', 6);
