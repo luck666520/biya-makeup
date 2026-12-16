@@ -1,0 +1,154 @@
+/* 彼雅妆造 · 全站质感层
+   只补细节，不覆盖页面自己的布局 */
+
+:root{
+  --ink:#33291f;
+  --ink-2:#6f6355;
+  --ink-3:#9c9083;
+  --line:#e7ded1;
+  --line-2:#dccdb8;
+  --bg:#faf7f1;
+  --card:#fffdfa;
+  --gold:#a8815a;
+  --gold-d:#8c6844;
+  --gold-l:#e8dcc8;
+  --red:#b4533f;
+  --green:#4a7a4a;
+  --shadow-s:0 2px 6px -3px rgba(51,41,31,.12);
+  --shadow-m:0 18px 34px -30px rgba(51,41,31,.9);
+  --shadow-l:0 40px 80px -50px rgba(41,32,23,.9);
+}
+
+/* 选中文字 */
+::selection{background:rgba(168,129,90,.22);color:var(--ink);}
+
+/* 细滚动条 */
+::-webkit-scrollbar{width:10px;height:10px;}
+::-webkit-scrollbar-track{background:transparent;}
+::-webkit-scrollbar-thumb{background:#ddd2c2;border-radius:99px;border:3px solid var(--bg);}
+::-webkit-scrollbar-thumb:hover{background:#c9b9a3;}
+
+/* 键盘可达的焦点，不打扰鼠标用户 */
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,
+[tabindex]:focus-visible{
+  outline:2px solid rgba(168,129,90,.55);
+  outline-offset:2px;
+  border-radius:6px;
+}
+
+/* 数字对齐，金额和日期不再跳 */
+.price,b,.num,.no,.kv .v,.foot{font-variant-numeric:tabular-nums;}
+
+/* 按钮禁用与按下的手感 */
+button:disabled,.btn:disabled{opacity:.55;cursor:not-allowed;filter:grayscale(.15);}
+button:not(:disabled):active,.btn:not(:disabled):active,.kind:active,.tab:active,.cat:active,.slot:active{
+  transform:translateY(1px);
+}
+
+/* 图片淡入：占位是暖底，加载完再浮出来 */
+img{animation:ybImgIn .55s cubic-bezier(.22,.61,.36,1) both;}
+@keyframes ybImgIn{
+  from{opacity:0;transform:scale(1.015);}
+  to{opacity:1;transform:none;}
+}
+
+/* 标题层级：统一字重与字距，不再各页各写 */
+h1,h2,h3,h4{font-weight:600;letter-spacing:.5px;}
+
+/* 空态：一句灰字太秃，给一圈细线和一个小印 */
+.empty,.empty-inline{
+  position:relative;
+  letter-spacing:1px;
+}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;}
+.empty::before{
+  content:"";
+  width:34px;height:34px;border-radius:50%;
+  border:1px solid var(--line-2);
+  background:
+    radial-gradient(circle at 50% 50%, rgba(168,129,90,.28) 0 34%, transparent 35%),
+    linear-gradient(180deg,#fffdfa,#f6f0e6);
+  box-shadow:inset 0 0 0 4px #fffdfa;
+  flex:0 0 auto;
+}
+
+/* 骨架屏：等接口的时候别再只写"正在读取" */
+.sk{position:relative;overflow:hidden;background:#f2ece2;border-radius:8px;}
+.sk::after{
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.72),transparent);
+  transform:translateX(-100%);
+  animation:ybSk 1.25s infinite;
+}
+@keyframes ybSk{to{transform:translateX(100%);}}
+
+/* 卡片统一手感 */
+.pick,.card,.item,.wish,.mk,.step,.datum{
+  transition:border-color .22s ease,box-shadow .28s ease,transform .22s ease,background .22s ease;
+}
+.pick:hover,.card:hover,.item:hover,.wish:hover{
+  border-color:var(--line-2);
+  box-shadow:var(--shadow-m);
+}
+
+/* 顶栏底部那道金线，让页面有分界 */
+header{border-bottom:1px solid var(--line);}
+header::after{
+  content:"";display:block;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(168,129,90,.32),transparent);
+}
+
+/* 账号菜单：右上角用户名后面挂一个 ▾ */
+.acct{position:relative;display:inline-flex;align-items:center;margin-left:6px;}
+.acct-t{
+  font-size:12.5px;letter-spacing:1px;color:var(--ink-2);
+  padding:6px 11px;border-radius:999px;border:1px solid transparent;
+  cursor:pointer;user-select:none;transition:.2s;white-space:nowrap;
+}
+.acct-t b{font-weight:400;color:var(--ink-3);margin-left:2px;font-size:10px;display:inline-block;
+  transition:transform .2s;}
+.acct-t:hover{color:var(--ink);border-color:var(--line);background:#fff;}
+.acct.open .acct-t{border-color:var(--line-2);background:#fff;color:var(--ink);}
+.acct.open .acct-t b{transform:rotate(180deg);}
+.acct-mini{margin-left:2px;}
+.acct-mini .acct-t{padding:6px 8px;}
+.acct-fixed{position:fixed;top:18px;right:22px;z-index:80;}
+
+.acct-menu{
+  position:absolute;top:calc(100% + 9px);right:0;z-index:90;
+  min-width:172px;padding:7px;border-radius:13px;
+  background:var(--card);border:1px solid var(--line);
+  box-shadow:0 26px 48px -30px rgba(41,32,23,.85),0 2px 8px -4px rgba(41,32,23,.14);
+  display:flex;flex-direction:column;gap:1px;
+  opacity:0;visibility:hidden;transform:translateY(-6px);
+  transition:opacity .18s ease,transform .18s ease,visibility .18s;
+}
+.acct.open .acct-menu{opacity:1;visibility:visible;transform:none;}
+.acct-menu .acct-who{
+  font-size:11px;letter-spacing:.5px;color:var(--ink-3);
+  padding:6px 10px 8px;border-bottom:1px solid var(--line);margin-bottom:4px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:200px;
+}
+.acct-menu a{
+  font-size:12.8px;letter-spacing:.5px;color:var(--ink-2);text-decoration:none;
+  padding:8px 10px;border-radius:8px;transition:.16s;white-space:nowrap;
+}
+.acct-menu a:hover{background:#f6f0e6;color:var(--ink);}
+.acct-menu a.danger{color:var(--red);}
+.acct-menu a.danger:hover{background:#fdf3f1;}
+.acct-menu i{height:1px;background:var(--line);margin:5px 4px;}
+
+/* 页脚统一（有 .foot-bar 的页面用） */
+.foot-bar{
+  max-width:1180px;margin:0 auto;padding:26px 24px 40px;
+  border-top:1px solid var(--line);
+  font-size:12px;color:var(--ink-3);letter-spacing:1px;
+  display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;
+}
+.foot-bar a{color:var(--ink-3);text-decoration:none;}
+.foot-bar a:hover{color:var(--gold-d);}
+
+/* 尊重系统减少动效设置 */
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;}
+}
