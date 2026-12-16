@@ -1,4 +1,4 @@
-package com.yb.common;
+package com.yb.util;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;

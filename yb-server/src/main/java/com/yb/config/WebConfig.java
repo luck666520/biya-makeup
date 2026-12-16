@@ -1,6 +1,11 @@
 package com.yb.config;
 
+import com.yb.filter.EncodingFilter;
+import com.yb.listener.OnlineSessionListener;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
+import org.springframework.boot.web.servlet.ServletListenerRegistrationBean;
+import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
@@ -18,6 +23,23 @@ public class WebConfig implements WebMvcConfigurer {
 
     public WebConfig(AuthInterceptor authInterceptor) {
         this.authInterceptor = authInterceptor;
+    }
+
+    /** 统一编码过滤器：最外层，保证中文参数不乱码 */
+    @Bean
+    public FilterRegistrationBean<EncodingFilter> encodingFilterRegistration() {
+        FilterRegistrationBean<EncodingFilter> bean = new FilterRegistrationBean<>();
+        bean.setFilter(new EncodingFilter());
+        bean.addUrlPatterns("/*");
+        bean.setName("encodingFilter");
+        bean.setOrder(1);
+        return bean;
+    }
+
+    /** 在线人数监听器：统计当前会话数，健康检查接口里能看到 */
+    @Bean
+    public ServletListenerRegistrationBean<OnlineSessionListener> onlineSessionListener() {
+        return new ServletListenerRegistrationBean<>(new OnlineSessionListener());
     }
 
     @Override

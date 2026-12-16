@@ -5,7 +5,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
 @SpringBootApplication
-@MapperScan("com.yb.mapper")
+@MapperScan("com.yb.dao")
 public class YbApplication {
 
     public static void main(String[] args) {

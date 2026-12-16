@@ -1,4 +1,4 @@
-package com.yb.mapper;
+package com.yb.dao;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.yb.entity.ClothesCategory;

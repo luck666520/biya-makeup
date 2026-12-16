@@ -1,6 +1,6 @@
 package com.yb.config;
 
-import com.yb.common.TokenUtil;
+import com.yb.util.TokenUtil;
 import com.yb.common.UserContext;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;

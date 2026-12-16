@@ -234,8 +234,27 @@ mvn spring-boot:run
 ```
 controller  只收参数、调 service、返回 R
 service     业务规则都写在这里，controller 不做判断
-mapper      只做数据库操作，不写业务逻辑
+dao         只做数据库操作，不写业务逻辑（MyBatis-Plus 的 Mapper 接口都放在这个包）
 entity      和表一一对应
+dto / vo    接口的入参与出参，和表结构解耦
+util        与业务无关的通用工具：TokenUtil 签发校验、PasswordUtil 加盐摘要
+filter      过滤器，在 MVC 之前执行：EncodingFilter 统一 UTF-8 并按需建会话
+listener    监听器：OnlineSessionListener 统计在线会话数，健康检查接口可查
+common      跨层共用的基础件：R 统一返回、BizException、UserContext、全局异常处理
+config      配置类：拦截器、过滤器与监听器注册、静态资源映射、跨域
+```
+
+一次请求的完整链路：
+
+```
+EncodingFilter（编码 + 建会话）
+  → AuthInterceptor（校验 token，未登录抛 401）
+    → Controller（收参数、校验）
+      → Service（业务规则、事务）
+        → Dao（SQL）
 ```
 
 新增功能时按这个顺序加，不要跨层写代码，后面改起来才不疼。
+
+运行中的服务可以直接看到分层是否生效：`GET /api/health` 返回的 `onlineSessions` 就是 `OnlineSessionListener` 维护的值，打开任意一个 `.html` 页面它会 +1。
+

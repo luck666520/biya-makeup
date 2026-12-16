@@ -5,7 +5,7 @@ import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yb.common.BizException;
 import com.yb.common.UserContext;
 import com.yb.entity.Avatar;
-import com.yb.mapper.AvatarMapper;
+import com.yb.dao.AvatarMapper;
 import com.yb.service.AvatarService;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
