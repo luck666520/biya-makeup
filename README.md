@@ -56,11 +56,35 @@ mvn spring-boot:run
 
 控制台出现「彼雅妆造后端已启动：http://localhost:8081」就成功了。
 
-4. 验证
+4. 验证（内嵌运行）
 
 浏览器打开 `http://localhost:8081/api/health`，能看到 `"code":0` 就对。
 
-5. 默认账号
+5. 用外部 Tomcat 10.1 跑（清单要求的那条路）
+
+工程已改成 war 打包：`packaging` 是 `war`，`spring-boot-starter-tomcat` 转为 `provided`，启动类 `YbApplication` 继承 `SpringBootServletInitializer`。所以内嵌运行和丢进 Tomcat 两种方式都能用，代码只有一份。
+
+IDEA 里的配置顺序：
+
+1. Maven 面板点 `Reload All Maven Projects`，让 IDEA 认出 war 打包；
+2. `Project Structure → Artifacts` 里出现 `yb-server:war exploded`（没出现就手动 `+ → Web Application: Exploded → From Modules`，模块选 yb-server）；
+3. `Run/Debug Configurations` 里那个 Tomcat 10.1.19 配置，到「部署」页 `+ → Artifact` 选 `yb-server:war exploded`，**Application context 填 `/`**；
+4. 「服务器」页 HTTP 端口 8080，`On 'Update' action` 选 `Update classes and resources`。
+
+Application context 必须填 `/` 的原因：war 默认上下文路径是项目名（`/yb-server`），而前端 11 个页面里 58 处接口地址都是 `/api/...` 绝对路径，一旦多出 `/yb-server` 前缀就全部 404。填 `/` 后打开 `http://localhost:8080/index.html`，表现和内嵌运行完全一致。
+
+`AuthInterceptor` 已经按 `contextPath` 剥离后再比对放行清单，所以即使上下文不是 `/`，健康检查、登录、注册也不会被误拦。
+
+命令行方式（不依赖 IDEA）：
+
+```
+cd D:\yb\yb-server
+mvn package -DskipTests
+```
+
+产出 `target\yb-server-1.0.0.war`（约 33.5MB），复制成 Tomcat 的 `webapps\ROOT.war`，启动 Tomcat 后访问 `http://localhost:8080/api/health`。
+
+6. 默认账号
 
 建库脚本里预置了 5 个账号，初始口令都是 `123456`。库里存的是 PBKDF2 加盐摘要，登录页输入明文即可。
 
