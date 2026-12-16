@@ -53,7 +53,8 @@ CREATE TABLE avatar (
     create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    KEY idx_user (user_id)
+    KEY idx_user (user_id),
+    CONSTRAINT fk_avatar_user FOREIGN KEY (user_id) REFERENCES sys_user(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='角色档案';
 
 -- ---------------------------------------------------------
@@ -85,7 +86,8 @@ CREATE TABLE clothes (
     create_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time  DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    KEY idx_category (category_id)
+    KEY idx_category (category_id),
+    CONSTRAINT fk_clothes_category FOREIGN KEY (category_id) REFERENCES clothes_category(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='服装';
 
 -- ---------------------------------------------------------
@@ -116,7 +118,8 @@ CREATE TABLE makeup (
     create_time DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    KEY idx_category (category_id)
+    KEY idx_category (category_id),
+    CONSTRAINT fk_makeup_category FOREIGN KEY (category_id) REFERENCES makeup_category(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='妆面套餐';
 
 -- ---------------------------------------------------------
@@ -142,7 +145,11 @@ CREATE TABLE order_info (
     PRIMARY KEY (id),
     UNIQUE KEY uk_order_no (order_no),
     KEY idx_user (user_id),
-    KEY idx_slot (order_date, time_slot)
+    KEY idx_slot (order_date, time_slot),
+    CONSTRAINT fk_order_user FOREIGN KEY (user_id) REFERENCES sys_user(id),
+    CONSTRAINT fk_order_avatar FOREIGN KEY (avatar_id) REFERENCES avatar(id),
+    CONSTRAINT fk_order_makeup FOREIGN KEY (makeup_id) REFERENCES makeup(id),
+    CONSTRAINT fk_order_artist FOREIGN KEY (artist_id) REFERENCES sys_user(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='普通预约订单';
 
 CREATE TABLE order_clothes (
@@ -153,7 +160,9 @@ CREATE TABLE order_clothes (
     create_time DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_order (order_id),
-    KEY idx_clothes (clothes_id)
+    KEY idx_clothes (clothes_id),
+    CONSTRAINT fk_oc_order FOREIGN KEY (order_id) REFERENCES order_info(id),
+    CONSTRAINT fk_oc_clothes FOREIGN KEY (clothes_id) REFERENCES clothes(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单-服装关联';
 
 -- ---------------------------------------------------------
@@ -182,7 +191,9 @@ CREATE TABLE custom_order (
     update_time     DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     UNIQUE KEY uk_custom_no (custom_no),
-    KEY idx_user (user_id)
+    KEY idx_user (user_id),
+    CONSTRAINT fk_custom_user FOREIGN KEY (user_id) REFERENCES sys_user(id),
+    CONSTRAINT fk_custom_avatar FOREIGN KEY (avatar_id) REFERENCES avatar(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定制妆造订单';
 
 CREATE TABLE custom_order_clothes (
@@ -192,7 +203,9 @@ CREATE TABLE custom_order_clothes (
     is_deleted      TINYINT  NOT NULL DEFAULT 0,
     create_time     DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    KEY idx_custom (custom_order_id)
+    KEY idx_custom (custom_order_id),
+    CONSTRAINT fk_coc_custom FOREIGN KEY (custom_order_id) REFERENCES custom_order(id),
+    CONSTRAINT fk_coc_clothes FOREIGN KEY (clothes_id) REFERENCES clothes(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定制单-服装关联';
 
 CREATE TABLE custom_message (
@@ -206,7 +219,9 @@ CREATE TABLE custom_message (
     is_deleted      TINYINT      NOT NULL DEFAULT 0,
     create_time     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    KEY idx_custom (custom_order_id)
+    KEY idx_custom (custom_order_id),
+    CONSTRAINT fk_msg_custom FOREIGN KEY (custom_order_id) REFERENCES custom_order(id),
+    CONSTRAINT fk_msg_sender FOREIGN KEY (sender_id) REFERENCES sys_user(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='定制沟通留言';
 
 -- ---------------------------------------------------------
@@ -225,7 +240,8 @@ CREATE TABLE wish_feedback (
     create_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
     update_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
-    KEY idx_user (user_id)
+    KEY idx_user (user_id),
+    CONSTRAINT fk_wish_user FOREIGN KEY (user_id) REFERENCES sys_user(id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='心愿反馈';
 
 -- ---------------------------------------------------------
