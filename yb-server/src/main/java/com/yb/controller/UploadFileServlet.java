@@ -32,12 +32,12 @@ public class UploadFileServlet extends HttpServlet {
         String relative = path.substring("/upload/".length());
         // 防目录穿越：不允许出现 .. 或绝对路径
         if (relative.isEmpty() || relative.contains("..") || relative.startsWith("/") || relative.contains("\\")) {
-            resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+            notFound(resp);
             return;
         }
         Path file = Paths.get(Config.uploadDir(), relative.split("/"));
         if (!Files.isRegularFile(file)) {
-            resp.sendError(HttpServletResponse.SC_NOT_FOUND);
+            notFound(resp);
             return;
         }
         String lower = relative.toLowerCase();
@@ -55,5 +55,16 @@ public class UploadFileServlet extends HttpServlet {
         try (OutputStream out = resp.getOutputStream()) {
             Files.copy(file, out);
         }
+    }
+
+    /**
+     * 图片不存在时只回 404 状态与一句纯文本。
+     * 不用 sendError：那会触发 web.xml 里给页面准备的错误页，
+     * 让浏览器把 HTML 当成图片去解析，控制台报一堆解码错。
+     */
+    private void notFound(HttpServletResponse resp) throws IOException {
+        resp.setStatus(HttpServletResponse.SC_NOT_FOUND);
+        resp.setContentType("text/plain;charset=UTF-8");
+        resp.getWriter().write("图片不存在");
     }
 }

@@ -49,6 +49,24 @@
         <welcome-file>index.jsp</welcome-file>
     </welcome-file-list>
 
+    <!--
+      错误页：地址写错、页面抛异常时不要露出 Tomcat 的默认报错页。
+      接口（/api/*）的 404/500 由 Servlet 自己写 JSON，不会走到这里；
+      上传图片读不到时 UploadFileServlet 也不用 sendError，同样不落到这里。
+    -->
+    <error-page>
+        <error-code>404</error-code>
+        <location>/error.jsp</location>
+    </error-page>
+    <error-page>
+        <error-code>500</error-code>
+        <location>/error.jsp</location>
+    </error-page>
+    <error-page>
+        <exception-type>java.lang.Throwable</exception-type>
+        <location>/error.jsp</location>
+    </error-page>
+
     <session-config>
         <session-timeout>30</session-timeout>
     </session-config>
