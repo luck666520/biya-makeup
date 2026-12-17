@@ -15,7 +15,7 @@ CREATE TABLE sys_user (
     id          BIGINT       NOT NULL AUTO_INCREMENT COMMENT '主键',
     openid      VARCHAR(64)  DEFAULT NULL COMMENT '微信 openid，顾客唯一标识',
     username    VARCHAR(50)  DEFAULT NULL COMMENT '昵称 / 登录名',
-    password    VARCHAR(100) DEFAULT NULL COMMENT '密码（BCrypt），顾客留空走微信登录',
+    password    VARCHAR(100) DEFAULT NULL COMMENT '密码（PBKDF2 加盐摘要，由 PasswordUtil 生成），顾客留空走微信登录',
     phone       VARCHAR(20)  DEFAULT NULL COMMENT '手机号',
     role        TINYINT      NOT NULL DEFAULT 1 COMMENT '角色 1顾客 2化妆师 3店主',
     avatar_url  VARCHAR(255) DEFAULT NULL COMMENT '头像',
