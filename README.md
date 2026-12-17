@@ -66,6 +66,8 @@ cd D:\yb
 mysql -u root -p < db\schema.sql
 ```
 
+脚本会一并灌入基础数据：5 个账号、6 个服装分类、5 个妆面分类、6 件服装、5 套妆面、2 份角色档案、10 条字典项，所以建完库打开首页就有内容。订单、心愿、定制单属于业务流水，不随脚本导入，演示时现场下单即可。
+
 2. 配数据库账号
 
 `yb-server\src\main\resources\db.properties` 里写库地址、账号、密码、连接池大小；`yb.properties` 里写 token 密钥和上传目录。换电脑时照 `db.properties.example` 改一份即可。
